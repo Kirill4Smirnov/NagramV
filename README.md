@@ -14,9 +14,9 @@
 https://raw.githubusercontent.com/Kirill4Smirnov/NagramV/fdroid/repo?fingerprint=DB8F533B02A3C9315338C8A9BF3EFB34AE8DC053F10A3E7A9871CC26CC42C487
 ```
 
-**Первая публикация 13.4.6 (2)** использует [код предыдущей сборки](https://github.com/Kirill4Smirnov/NagramV/tree/d573925499c250482ff05ab3244e1fc02eb7abce) с постоянной подписью. До входа выбери **⋮ → Выбрать API**, введи свои `api_id` и `api_hash` с [my.telegram.org/apps](https://my.telegram.org/apps) и подтверди перезапуск. Для подтверждения входа потребуется доступ к аккаунту Telegram.
+**Вход по номеру телефона** доступен по умолчанию с версии 13.4.6 (3). Введи номер, подтверди вход в Telegram и при необходимости введи пароль двухэтапной аутентификации. Вводить API-данные на телефоне не нужно. Если в предыдущей версии был выбран свой API, выбор сохраняется. Для сброса на экране ввода номера открой **⋮ → Выбрать API → Встроенный API Nagram V**.
 
-В исходниках начиная с кода 3 предусмотрен обычный вход по номеру с данными приложения, встроенными при сборке. В меню **⋮ → Выбрать API** можно указать свои данные для всех аккаунтов или вернуться к встроенным.
+Если установлена версия (2) из F-Droid, обнови её поверх существующей. Тот же подписанный APK доступен в [GitHub Releases](https://github.com/Kirill4Smirnov/NagramV/releases/latest).
 
 **Переход со staging.** У тестовых APK из Actions и у первой локальной сборки другая подпись. Для перехода на F-Droid потребуется один раз удалить тестовую Nagram V. При этом исчезнут локальные данные приложения и секретные чаты. Сначала убедись, что сможешь войти снова. NagramX удалять не нужно.
 
@@ -28,7 +28,7 @@ https://raw.githubusercontent.com/Kirill4Smirnov/NagramV/fdroid/repo?fingerprint
 
 Нужны Git 2.43+, JDK 21 и Android SDK. Для приложения используются Platform 37.0, Build Tools 36.0.0, NDK 27.2.12479018 и CMake 3.31.6. Для включённой сборки Media3 также предусмотрены Platform 36, NDK 28.2.13676358 и CMake 3.22.1. На NixOS есть `nix-shell --arg android true` с этими пакетами. Для него действуют настройки nixpkgs для лицензии Android SDK и несвободных пакетов.
 
-Для сборки APK один раз получи `api_id` и `api_hash` приложения на [my.telegram.org/apps](https://my.telegram.org/apps). Укажи их в `local.properties` по [примеру](local.properties.example) или задай переменные окружения `TELEGRAM_APP_ID` и `TELEGRAM_APP_HASH`. Не добавляй эти значения в Git. Из готового APK их можно извлечь.
+Для сборки APK один раз получи `api_id` и `api_hash` приложения на [my.telegram.org/apps](https://my.telegram.org/apps). В файле `.env` в корне проекта задай `API_ID` и `API_HASH` без кавычек, по одному полю на строку. У настроек `TELEGRAM_APP_ID` и `TELEGRAM_APP_HASH` из [local.properties](local.properties.example) или окружения приоритет над `.env`. Не добавляй эти значения в Git. Из готового APK их можно извлечь.
 
 Для проверки кода без ключей запусти после подготовки подмодулей `NATIVE_TARGET=arm64-v8a ./gradlew :TMessagesProj:testDebugUnitTest`.
 

@@ -60,12 +60,20 @@ if (configFile.isFile()) {
 def setting = { key -> local.getProperty(key) ?: System.getenv(key) }
 def appId = setting('TELEGRAM_APP_ID')?.trim()
 def appHash = setting('TELEGRAM_APP_HASH')?.trim()
+// Read the two local API fields as data. Never execute .env or import signing settings from it.
+def dotenv = rootProject.file('.env')
+if (!appId && !appHash && dotenv.isFile()) {
+    def api = new Properties()
+    dotenv.withReader('UTF-8') { api.load(it) }
+    appId = api.getProperty('API_ID')?.trim()
+    appHash = api.getProperty('API_HASH')?.trim()
+}
 def hasCredentials = appId?.isInteger() && (appId ==~ /[1-9][0-9]{0,9}/) && (appHash ==~ /[a-fA-F0-9]{32}/)
 
 def checkTelegramCredentials = tasks.register('checkTelegramCredentials') {
     doLast {
         if (!hasCredentials) {
-            throw new GradleException('Set TELEGRAM_APP_ID and TELEGRAM_APP_HASH in local.properties or the build environment before packaging Nagram V.')
+            throw new GradleException('Set API_ID and API_HASH in .env or TELEGRAM_APP_ID and TELEGRAM_APP_HASH in local.properties or the environment.')
         }
     }
 }

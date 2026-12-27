@@ -1,0 +1,40 @@
+name: Publish Nagram V release
+
+on:
+  push:
+    tags: ['v*.*.*-*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: fdroid
+          path: catalog
+          persist-credentials: false
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'build-tools;36.0.0'
+      - name: Verify tagged source, APK version, digest and permanent signing certificate
+        run: |
+          python3 - <<'PY'
+          import os, runpy, subprocess
+          from pathlib import Path
+          source = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          publish = runpy.run_path("scripts/fdroid-repo")["release_asset"]
+          publish(Path("catalog/repo"), os.environ["GITHUB_REF_NAME"], source, Path("dist"))
+          PY
+      - name: Publish the exact F-Droid APK and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.apk dist/*.sha256 \
+            --verify-tag --title "Nagram V $GITHUB_REF_NAME" --notes-from-tag

@@ -22,6 +22,34 @@ def index(code):
 
 
 class FDroidTest(unittest.TestCase):
+    def test_release_matches_source_tag_and_apk_bytes(self):
+        release = REPO["release_asset"]
+        with tempfile.TemporaryDirectory() as folder:
+            catalog = Path(folder)
+            apk = catalog / "dev.nagramv.app_3.apk"
+            apk.write_bytes(b"test payload")
+            digest = REPO["fingerprint"](apk.read_bytes()).lower()
+            current = index(3)
+            app = current["packages"][REPO["PACKAGE"]]
+            app["metadata"]["sourceCode"] = f"https://github.com/{REPO['PROJECT']}/tree/abc"
+            record = app["versions"].pop("digest")
+            record["file"] = {"name": "/" + apk.name, "sha256": digest}
+            app["versions"][digest] = record
+            (catalog / "index-v2.json").write_text(json.dumps(current))
+            target = catalog / "dist"
+            with self.assertRaisesRegex(SystemExit, "source"):
+                release(catalog, "v1.0-3", "wrong", target)
+            with patch.dict(release.__globals__, check_apk=lambda *args: (3, "1.0")):
+                with self.assertRaisesRegex(SystemExit, "tag"):
+                    release(catalog, "v1.0-4", "abc", target)
+                release(catalog, "v1.0-3", "abc", target)
+            asset = target / "NagramV-v1.0-3-arm64-v8a.apk"
+            self.assertEqual(asset.read_bytes(), apk.read_bytes())
+            self.assertEqual((target / (asset.name + ".sha256")).read_text(), f"{digest}  {asset.name}\n")
+            apk.write_bytes(b"modified")
+            with self.assertRaisesRegex(SystemExit, "digest"):
+                release(catalog, "v1.0-3", "abc", target)
+
     def test_same_or_older_build_is_rejected(self):
         for code in (1, 2):
             with self.assertRaisesRegex(SystemExit, "NAGRAMV_VERSION_CODE"):

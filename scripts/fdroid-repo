@@ -59,7 +59,9 @@ def build_release():
                     "-Dorg.gradle.jvmargs=-Xmx8G -Dfile.encoding=UTF-8",
                     ":TMessagesProj:testDebugUnitTest", ":TMessagesProj:assembleRelease"],
                    cwd=ROOT, env=env, check=True)
-    files = list(ROOT.glob("TMessagesProj/build/outputs/apk/release/*.apk"))
+    dest = ROOT / "TMessagesProj/build/outputs/apk/release"
+    metadata = json.loads((dest / "output-metadata.json").read_text())
+    files = [dest / item["outputFile"] for item in metadata["elements"]]
     require(len(files) == 1, "Expected one release APK.")
     subprocess.run([ROOT / "scripts/verify-apk", files[0]], cwd=ROOT, check=True)
     return files[0]
@@ -96,6 +98,27 @@ def check_update(previous, code):
     require(code > latest, f"Increase NAGRAMV_VERSION_CODE beyond {latest}.")
 
 
+def release_asset(catalog, tag, source, target):
+    """Verify the published F-Droid binary against the source tag before mirroring it."""
+    index = json.loads((catalog / "index-v2.json").read_text())
+    versions = versions_in(index)
+    metadata = index["packages"][PACKAGE]["metadata"]
+    require(metadata["sourceCode"] == f"https://github.com/{PROJECT}/tree/{source}",
+            "Tag and published F-Droid source differ.")
+    require(len(versions) == 1, "Expected one published APK.")
+    digest, item = next(iter(versions.items()))
+    apk = catalog / f'{PACKAGE}_{int(item["manifest"]["versionCode"])}.apk'
+    require(not apk.is_symlink() and item["file"]["name"] == "/" + apk.name, "Unexpected APK path.")
+    require(fingerprint(apk.read_bytes()).lower() == digest == item["file"]["sha256"],
+            "F-Droid APK digest mismatch.")
+    code, version = check_apk(apk, source)
+    require(tag == f"v{version}-{code}", "Release tag does not match the APK.")
+    target.mkdir(parents=True, exist_ok=True)
+    name = f"NagramV-{tag}-arm64-v8a.apk"
+    shutil.copyfile(apk, target / name)
+    (target / (name + ".sha256")).write_text(f"{digest}  {name}\n")
+
+
 def make_index(work, apk, source, code, version):
     store, pw = signing_key("repo")
     repo = work / "repo"
@@ -112,7 +135,7 @@ def make_index(work, apk, source, code, version):
     config_file.write_text(json.dumps(config))
     source_url = f"https://github.com/{PROJECT}/tree/{source}"
     note = ("Эта сборка требует свои api_id и api_hash при первом входе."
-            if code == 2 else "Для входа достаточно номера телефона и подтверждения Telegram.")
+            if code == 2 else "Вход по номеру телефона. Свой API можно выбрать в меню экрана входа.")
     metadata = (CONFIG / f"{PACKAGE}.yml").read_text()
     metadata += f"SourceCode: {source_url}\nCurrentVersion: '{version}'\nCurrentVersionCode: {code}\n"
     metadata += f"Description: |\n  Неофициальный клиент Telegram для Android 8.1+ (arm64). {note}\n"
@@ -150,7 +173,7 @@ def make_index(work, apk, source, code, version):
 
 **Nagram V {version} ({code})** · Android 8.1+ · arm64. {note}
 
-[Исходный код этой версии]({source_url}) · [APK](repo/{apk_name})
+[Исходный код этой версии]({source_url}) · [Скачать APK]({URL}/{apk_name})
 
 SHA-256 APK `{digest}`
 """)
