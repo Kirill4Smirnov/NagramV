@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="NagramVApiSetup">Введи свои api_id и api_hash с my.telegram.org/apps. После перезапуска Nagram V можно будет войти в аккаунт. Никому не передавай эти данные.</string>
+</resources>

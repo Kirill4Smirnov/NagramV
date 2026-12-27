@@ -54,6 +54,10 @@ public class NekoXConfig {
         return customApi == API_TYPE_CUSTOM ? customAppHash : BuildConfig.APP_HASH;
     }
 
+    public static boolean needsApiSetup() {
+        return currentAppId() <= 0 || TextUtils.isEmpty(currentAppHash());
+    }
+
     public static void saveCustomApi() {
         preferences.edit()
                 .putInt("custom_api", customApi)
@@ -96,29 +100,32 @@ public class NekoXConfig {
         final Context context = fragment.getContext();
         if (context == null) return;
 
-        AtomicInteger useApiType = new AtomicInteger(-1);
+        boolean manualOnly = BuildConfig.APP_ID == 0;
+        AtomicInteger useApiType = new AtomicInteger(manualOnly ? API_TYPE_CUSTOM : customApi);
         BottomBuilder builder = new BottomBuilder(context);
         EditText[] inputs = new EditText[2];
 
-        builder.addTitle(getString(R.string.CustomApi), true, getString(R.string.UseCustomApiNotice));
+        builder.addTitle(getString(R.string.CustomApi), true, manualOnly ? getString(R.string.NagramVApiSetup) : getString(R.string.UseCustomApiNotice));
 
-        builder.addRadioItem(getString(R.string.CustomApiNo), NekoXConfig.customApi != API_TYPE_CUSTOM, (cell) -> {
-            useApiType.set(API_TYPE_DEFAULT);
-            builder.doRadioCheck(cell);
-            for (EditText input : inputs) {
-                input.setVisibility(View.GONE);
-            }
-            return Unit.INSTANCE;
-        });
+        if (!manualOnly) {
+            builder.addRadioItem(getString(R.string.CustomApiNo), NekoXConfig.customApi != API_TYPE_CUSTOM, (cell) -> {
+                useApiType.set(API_TYPE_DEFAULT);
+                builder.doRadioCheck(cell);
+                for (EditText input : inputs) {
+                    input.setVisibility(View.GONE);
+                }
+                return Unit.INSTANCE;
+            });
 
-        builder.addRadioItem(getString(R.string.CustomApiInput), NekoXConfig.customApi == API_TYPE_CUSTOM, (cell) -> {
-            useApiType.set(API_TYPE_CUSTOM);
-            builder.doRadioCheck(cell);
-            for (EditText input : inputs) {
-                input.setVisibility(View.VISIBLE);
-            }
-            return Unit.INSTANCE;
-        });
+            builder.addRadioItem(getString(R.string.CustomApiInput), NekoXConfig.customApi == API_TYPE_CUSTOM, (cell) -> {
+                useApiType.set(API_TYPE_CUSTOM);
+                builder.doRadioCheck(cell);
+                for (EditText input : inputs) {
+                    input.setVisibility(View.VISIBLE);
+                }
+                return Unit.INSTANCE;
+            });
+        }
 
         inputs[0] = builder.addEditText("App ID");
         inputs[0].setInputType(InputType.TYPE_CLASS_NUMBER);
@@ -127,11 +134,12 @@ public class NekoXConfig {
         }
 
         inputs[1] = builder.addEditText("App Hash");
+        inputs[1].setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         if (!TextUtils.isEmpty(NekoXConfig.customAppHash)) {
             inputs[1].setText(NekoXConfig.customAppHash);
         }
 
-        if (NekoXConfig.customApi != API_TYPE_CUSTOM) {
+        if (useApiType.get() != API_TYPE_CUSTOM) {
             for (EditText input : inputs) {
                 input.setVisibility(View.GONE);
             }
@@ -140,10 +148,6 @@ public class NekoXConfig {
         builder.addCancelButton();
         builder.addButton(getString(R.string.Set), true, (it) -> {
             int targetType = useApiType.get();
-            if (targetType == -1) {
-                targetType = NekoXConfig.customApi == API_TYPE_CUSTOM ? API_TYPE_CUSTOM : API_TYPE_DEFAULT;
-            }
-
             if (targetType == API_TYPE_CUSTOM) {
                 String appIdStr = inputs[0].getText().toString().trim();
                 String appHashStr = inputs[1].getText().toString().trim();
@@ -151,8 +155,8 @@ public class NekoXConfig {
                 boolean isAppIdEmpty = appIdStr.isEmpty();
                 boolean isAppHashEmpty = appHashStr.isEmpty();
 
-                if (isAppIdEmpty && isAppHashEmpty) {
-                    AndroidUtil.setPushService(true);
+                if (!manualOnly && isAppIdEmpty && isAppHashEmpty) {
+                    AndroidUtil.setPushService(BuildConfig.HAS_FIREBASE);
                     PushListenerController.reconcilePushRegistration();
                     resetCustomApi();
                     saveCustomApiAndRestart(context);
@@ -164,7 +168,7 @@ public class NekoXConfig {
                     return Unit.INSTANCE;
                 }
                 try {
-                    if (Integer.parseInt(appIdStr) == 0) {
+                    if (Integer.parseInt(appIdStr) <= 0) {
                         AndroidUtil.showInputError(inputs[0]);
                         return Unit.INSTANCE;
                     }
@@ -174,7 +178,7 @@ public class NekoXConfig {
                     return Unit.INSTANCE;
                 }
 
-                if (isAppHashEmpty || appHashStr.length() != 32) {
+                if (!appHashStr.matches("[0-9a-fA-F]{32}")) {
                     AndroidUtil.showInputError(inputs[1]);
                     return Unit.INSTANCE;
                 }
@@ -185,7 +189,7 @@ public class NekoXConfig {
 
                 AndroidUtil.setPushService(false);
             } else {
-                AndroidUtil.setPushService(true);
+                AndroidUtil.setPushService(BuildConfig.HAS_FIREBASE);
                 resetCustomApi();
             }
 
@@ -209,6 +213,7 @@ public class NekoXConfig {
         restart.setMessage(getString(R.string.RestartAppToTakeEffect));
         restart.setPositiveButton(getString(R.string.OK), (__, ___) ->
                 AppRestartHelper.triggerRebirth(context, new Intent(context, LaunchActivity.class)));
+        restart.setCancelable(false);
         restart.show();
     }
 

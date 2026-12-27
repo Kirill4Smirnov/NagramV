@@ -351,8 +351,7 @@ public class AndroidUtil {
         return false;
     }
 
-    // The bundled google-services.json belongs to the original NagramX project,
-    // so crash reports must not be sent there.
+    // An optional Firebase configuration is used for messaging only.
     public static boolean shouldEnableCrashlytics() {
         return false;
     }

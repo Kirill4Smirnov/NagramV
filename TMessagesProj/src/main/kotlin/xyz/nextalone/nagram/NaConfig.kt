@@ -6,6 +6,7 @@ import android.util.Base64
 import androidx.core.content.edit
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.ApplicationLoader
+import org.telegram.messenger.BuildConfig
 import org.telegram.messenger.BuildVars
 import org.telegram.messenger.FileLog
 import org.telegram.messenger.SharedConfig
@@ -368,13 +369,13 @@ object NaConfig {
         addConfig(
             "PushServiceType",
             ConfigItem.configTypeInt,
-            1
+            if (BuildConfig.HAS_FIREBASE) 1 else 0
         )
     val pushServiceTypeInAppDialog =
         addConfig(
             "PushServiceTypeInAppDialog",
             ConfigItem.configTypeBool,
-            false
+            !BuildConfig.HAS_FIREBASE
         )
     val pushServiceTypeUnifiedGateway =
         addConfig(

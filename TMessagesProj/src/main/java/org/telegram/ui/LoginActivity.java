@@ -826,6 +826,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (id == 0) {
                 presentFragment(new ProxyListActivity());
             } else if (id == 1) {
+                if (NekoXConfig.needsApiSetup()) {
+                    NekoXConfig.showCustomApiBottomSheet(this);
+                    return;
+                }
                 setPage(VIEW_QR_LOGIN, true, null, false);
             } else if (id == 2) {
                 try {
@@ -2976,6 +2980,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         @Override
         public void onNextPressed(String code) {
             if (getParentActivity() == null || nextPressed || isRequestingFirebaseSms) {
+                return;
+            }
+            if (NekoXConfig.needsApiSetup()) {
+                NekoXConfig.showCustomApiBottomSheet(LoginActivity.this);
                 return;
             }
 

@@ -62,10 +62,12 @@ def appId = setting('TELEGRAM_APP_ID')
 def appHash = setting('TELEGRAM_APP_HASH')
 def hasCredentials = appId?.isInteger() && (appId ==~ /[1-9][0-9]{0,9}/) && (appHash ==~ /[a-fA-F0-9]{32}/)
 
+def invalidCredentials = (appId || appHash) && !hasCredentials
+
 tasks.register('checkTelegramCredentials') {
     doLast {
-        if (!hasCredentials) {
-            throw new GradleException('Set TELEGRAM_APP_ID and TELEGRAM_APP_HASH in local.properties or the environment.')
+        if (invalidCredentials) {
+            throw new GradleException('Provide a valid TELEGRAM_APP_ID and TELEGRAM_APP_HASH together, or leave both unset for setup on the phone.')
         }
     }
 }
