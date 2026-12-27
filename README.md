@@ -10,7 +10,7 @@
 2. Если в APK нет встроенных API-данных, перед входом открой меню **⋮ → Выбрать API** или нажми кнопку продолжения. Введи свои `api_id` и `api_hash` с [my.telegram.org/apps](https://my.telegram.org/apps) и подтверди перезапуск. Эти данные хранятся в настройках приложения. Не отправляй их в issues или в чат.
 3. Войди в аккаунт. Проверь получение сообщений при закрытом приложении. Без Firebase используется встроенная служба уведомлений, поэтому в шторке может появиться постоянное уведомление. В настройках можно выбрать UnifiedPush. FCM при ручном вводе API не работает.
 
-**Подпись важна для обновлений.** Автоматические сборки веток `sync/telegram-*` используют временный debug-ключ. Их назначение — проверка клиента. Для постоянного использования выбери release с собственным постоянным ключом. Android не установит APK с другой подписью поверх предыдущего. Удаление Nagram V сотрёт его локальные данные.
+**Подпись важна для обновлений.** У сборок `staging` отключена отладка и включены оптимизации релиза. Подпись берётся из локального Android debug keystore. В GitHub Actions этот ключ временный и меняется между запусками. Для постоянного использования выбери release с собственным постоянным ключом. Android не установит APK с другой подписью поверх предыдущего. Удаление Nagram V сотрёт его локальные данные.
 
 ## Собрать свой APK
 
@@ -19,8 +19,8 @@
 ```sh
 git submodule sync
 git submodule update --init --depth=1 --jobs 4
-NATIVE_TARGET=arm64-v8a ./gradlew :TMessagesProj:assembleDebug
-./scripts/verify-apk TMessagesProj/build/outputs/apk/debug/*.apk
+NATIVE_TARGET=arm64-v8a ./gradlew --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx8G -Dfile.encoding=UTF-8" :TMessagesProj:testDebugUnitTest :TMessagesProj:assembleStaging
+./scripts/verify-apk TMessagesProj/build/outputs/apk/staging/*.apk
 ```
 
 Сборка и проверка используют SDK из `ANDROID_HOME`. В Android Studio открывай корень проекта. Вложенные подмодули сторонних библиотек не нужны.
@@ -31,7 +31,7 @@ NATIVE_TARGET=arm64-v8a ./gradlew :TMessagesProj:assembleDebug
 
 ## Сборки на GitHub
 
-[Workflow](.github/workflows/checks.yml) запускает быстрые тесты при push и pull request. Push в ветку `sync/telegram-*` дополнительно собирает debug APK без встроенных API-данных. Ручной **Run workflow** доступен после попадания workflow в основную ветку. Артефакт проходит проверку подписи, пакета, версии, нативных библиотек и строк интерфейса. Срок хранения — 7 дней.
+[Workflow](.github/workflows/checks.yml) запускает быстрые тесты при push и pull request. Push в ветку `sync/telegram-*` дополнительно запускает модульные тесты приложения и собирает APK `staging` без встроенных API-данных. Ручной **Run workflow** доступен после попадания workflow в основную ветку. Артефакт проходит проверку подписи, пакета, версии, нативных библиотек, эмодзи, локализации и строк интерфейса. Срок хранения — 7 дней.
 
 Для подписанного APK добавь в **Settings → Secrets and variables → Actions** секреты `KEYSTORE_BASE64` (содержимое своего keystore в Base64), `KEYSTORE_PASS`, `ALIAS_NAME`, `ALIAS_PASS`. Запускай с флагом **release** только на доверенной ревизии. Telegram API вводится на устройстве. Публичный релиз автоматически не создаётся.
 

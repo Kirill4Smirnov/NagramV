@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZIP_STORED, ZipFile
 
 tool, apk = sys.argv[1:]
 props = dict(line.split("=", 1) for line in Path("gradle.properties").read_text().splitlines()
@@ -20,12 +20,17 @@ print(package)
 for field, value in [("name", props["APP_PACKAGE"]), ("versionCode", props["NAGRAMV_VERSION_CODE"])]:
     if f"{field}='{value}'" not in package:
         sys.exit(f"Unexpected {field}, expected {value}")
-if f"versionName='{props['APP_VERSION_NAME']}" not in package:
+if not re.search(r"versionName='" + re.escape(props["APP_VERSION_NAME"]) + r"(?:-[0-9a-f]{7})?'", package):
     sys.exit("Unexpected Telegram version")
 with ZipFile(apk) as files:
-    for name in ("classes.dex", "lib/arm64-v8a/libtmessages.49.so", "lib/arm64-v8a/libtwidget.so"):
-        if files.getinfo(name).file_size == 0:
-            sys.exit(f"Empty APK entry {name}")
+    entries = {entry.filename: entry for entry in files.infolist()}
+    for name in ("classes.dex", "lib/arm64-v8a/libtmessages.49.so", "lib/arm64-v8a/libtwidget.so",
+                 "assets/emoji.pack", "assets/localization_en.bin", "assets/string_resource_ids.bin",
+                 "assets/lottie_meta.bin"):
+        if name not in entries or entries[name].file_size == 0:
+            sys.exit(f"Missing or empty APK entry {name}")
+    if entries["assets/emoji.pack"].compress_type != ZIP_STORED:
+        sys.exit("EmojiPack requires an uncompressed assets/emoji.pack")
 
 # Nagram settings resolve strings by name, which can be invisible to the shrinker.
 resources = subprocess.check_output([tool, "dump", "resources", apk], text=True)

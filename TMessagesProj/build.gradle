@@ -207,7 +207,8 @@ android {
             multiDexEnabled = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             matchingFallbacks = ['release', 'staging', 'debug']
-            signingConfig = signingConfigs.release
+            // CI can test the optimized client without access to the release key.
+            signingConfig = signingConfigs.debug
             buildConfigField 'boolean', 'DEBUG_VERSION', 'false'
             buildConfigField 'boolean', 'DEBUG_PRIVATE_VERSION', 'false'
         }
@@ -238,7 +239,6 @@ androidComponents {
                 output.outputFileName.get()
                     .replace('TMessagesProj', first)
                     .replace('-release', '')
-                    .replace('-staging', '')
             )
         }
 

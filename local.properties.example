@@ -3,7 +3,7 @@ TELEGRAM_APP_ID=
 TELEGRAM_APP_HASH=
 # sdk.dir=/absolute/path/to/Android/Sdk
 # GOOGLE_MAPS_API_KEY=
-# Release / staging only
+# Release only. Staging uses the Android debug signing key.
 # KEYSTORE_FILE=/absolute/path/to/nagramv.jks
 # KEYSTORE_PASS=
 # ALIAS_NAME=

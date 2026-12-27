@@ -56,8 +56,8 @@ git diff --cached --stat
 ./scripts/telegram check
 python3 -m unittest discover -s scripts/tests -v
 ./gradlew -p features test
-NATIVE_TARGET=arm64-v8a ./gradlew :TMessagesProj:assembleDebug
-./scripts/verify-apk TMessagesProj/build/outputs/apk/debug/*.apk
+NATIVE_TARGET=arm64-v8a ./gradlew --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx8G -Dfile.encoding=UTF-8" :TMessagesProj:testDebugUnitTest :TMessagesProj:assembleStaging
+./scripts/verify-apk TMessagesProj/build/outputs/apk/staging/*.apk
 ```
 
 Во время слияния `check` сверяет рабочие файлы с `MERGE_HEAD`, после коммита — с общей базой. Проверяются версия, код Telegram, слой `TLRPC.LAYER` и зафиксированные в индексе SHA подмодулей. На телефоне проверь вход, старый диалог, отправку сообщений и медиа, уведомления в фоне, звонок, перевод, новые функции и перезапуск приложения.
