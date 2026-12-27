@@ -45,7 +45,7 @@ import com.google.gson.JsonSerializer;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.ChatObject;
-import org.telegram.messenger.CodeHighlighting;
+import org.telegram.utils.code.highlight.CodeHighlighting;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
@@ -1280,9 +1280,8 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
 
                                 @Override
                                 public void onFinish() {
-                                    if (!TextUtils.isEmpty(sb[0])) {
-                                        textCell.setTextAndValue("JSON", sb[0], divider);
-                                    }
+                                    // onTick() is never called if the main thread was busy for longer than the timer runs
+                                    textCell.setTextAndValue("JSON", TextUtils.isEmpty(sb[0]) ? jsonString : sb[0], divider);
                                 }
                             }.start();
                         } catch (Exception e) {

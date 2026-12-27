@@ -2,12 +2,12 @@
 
 let
   sdk = (pkgs.androidenv.composeAndroidPackages {
-    platformVersions = [ "37.0" ];
+    platformVersions = [ "36" "37.0" ];
     buildToolsVersions = [ "36.0.0" ];
     includeNDK = true;
-    ndkVersion = "27.2.12479018";
+    ndkVersions = [ "27.2.12479018" "28.2.13676358" ];
     includeCmake = true;
-    cmakeVersions = [ "3.31.6" ];
+    cmakeVersions = [ "3.22.1" "3.31.6" ];
   }).androidsdk;
   sdkRoot = "${sdk}/libexec/android-sdk";
 in pkgs.mkShell ({
