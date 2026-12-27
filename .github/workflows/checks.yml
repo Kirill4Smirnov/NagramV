@@ -1,6 +1,14 @@
-name: Nagram V checks
+name: Nagram V
 
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Sign with the permanent release key from repository secrets
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -10,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -18,21 +28,53 @@ jobs:
       - run: ./gradlew -p features test
 
   android:
-    if: github.event_name == 'workflow_dispatch'
+    needs: checks
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/sync/telegram-'))
     runs-on: ubuntu-latest
+    timeout-minutes: 180
     env:
       NATIVE_TARGET: arm64-v8a
-      # Compile-only values. No APK is published.
-      TELEGRAM_APP_ID: '1'
-      TELEGRAM_APP_HASH: '00000000000000000000000000000000'
+      COMMIT_ID: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          submodules: true
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
       - uses: android-actions/setup-android@v4
         with:
-          packages: 'build-tools;36.0.0 ndk;27.2.12479018 platforms;android-37.0 cmake;3.31.6'
-      - run: git submodule update --init --recursive --depth=1 --jobs 4
-      - run: ./gradlew :TMessagesProj:assembleDebug
+          packages: 'build-tools;36.0.0 ndk;27.2.12479018 ndk;28.2.13676358 platforms;android-36 platforms;android-37.0 cmake;3.31.6 cmake;3.22.1'
+      - name: Build test APK without embedded credentials
+        if: ${{ !inputs.release }}
+        run: ./gradlew :TMessagesProj:assembleDebug
+      - name: Build signed APK
+        if: inputs.release
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          ALIAS_NAME: ${{ secrets.ALIAS_NAME }}
+          ALIAS_PASS: ${{ secrets.ALIAS_PASS }}
+        run: |
+          umask 077
+          export KEYSTORE_FILE="$RUNNER_TEMP/nagramv.jks"
+          trap 'rm -f "$KEYSTORE_FILE"' EXIT
+          printf '%s' "${KEYSTORE_BASE64:?Missing KEYSTORE_BASE64}" | base64 --decode > "$KEYSTORE_FILE"
+          unset KEYSTORE_BASE64
+          ./gradlew --no-daemon --no-configuration-cache :TMessagesProj:assembleRelease
+      - name: Verify APK
+        id: apk
+        run: |
+          shopt -s nullglob
+          files=(TMessagesProj/build/outputs/apk/*/*.apk)
+          test "${#files[@]}" -eq 1
+          ./scripts/verify-apk "${files[0]}"
+          echo "path=${files[0]}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.apk.outputs.path }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 7

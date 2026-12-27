@@ -73,6 +73,18 @@ class TelegramSyncTest(unittest.TestCase):
         self.run_command(SCRIPT, "start", self.release, code=1)
         self.assertEqual(self.git("branch", "--show-current"), "main")
 
+    def test_rejects_different_submodule_revision(self):
+        path = "library with spaces"
+        self.git("update-index", "--add", "--cacheinfo", f"160000,{self.base},{path}")
+        ref = self.git("write-tree")
+        commit = self.git("commit-tree", ref, "-p", self.release, "-m", "add module")
+        self.git("update-ref", "refs/remotes/telegram/master", commit)
+        self.git("commit", "-qm", "record module")
+        self.git("merge", "--no-ff", "--no-commit", commit)
+        self.run_command(SCRIPT, "check")
+        self.git("update-index", "--cacheinfo", f"160000,{self.release},{path}")
+        self.run_command(SCRIPT, "check", code=1)
+
     def test_checks_api_layer_and_version(self):
         self.run_command(SCRIPT, "check")
         self.schema.write_text("public static final int LAYER = 2;\n")

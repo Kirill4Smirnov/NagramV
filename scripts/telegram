@@ -78,6 +78,17 @@ def versions(read):
     return {key: values[0] for key, values in fields.items()}
 
 
+def gitlinks(entries):
+    result = {}
+    for entry in entries.split("\0"):
+        if entry.startswith("160000 "):
+            metadata, path = entry.split("\t", 1)
+            # ls-tree has a type before the object ID, ls-files has a stage after it.
+            _, second, third = metadata.split()
+            result[path] = third if second == "commit" else second
+    return result
+
+
 def check(base):
     if git("ls-files", "-u"):
         sys.exit("Остались неразрешённые конфликты.")
@@ -89,8 +100,14 @@ def check(base):
     print("Telegram", base[:12], *actual.values())
     errors = [f"{key} = {actual[key]}, ожидается {value}"
               for key, value in expected.items() if actual[key] != value]
+    upstream = gitlinks(git("ls-tree", "-rz", base))
+    staged = gitlinks(git("ls-files", "--stage", "-z"))
+    for path in sorted(upstream.keys() | staged.keys()):
+        if upstream.get(path) != staged.get(path):
+            errors.append(f"{path} = {staged.get(path)}, ожидается {upstream.get(path)}")
     if errors:
         sys.exit("\n".join(errors))
+    print(f"Ревизии подмодулей в индексе совпадают с Telegram ({len(upstream)})")
 
 
 def main():
@@ -98,7 +115,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("fetch", help="обновить telegram/master")
     commands.add_parser("list", help="показать доступные релизы от старых к новым")
-    commands.add_parser("check", help="сверить версию и слой API с базой или текущим слиянием")
+    commands.add_parser("check", help="сверить версию, слой API и ревизии подмодулей с Telegram")
     for name, help_text in [("preview", "проверить слияние с HEAD"), ("start", "начать слияние в новой ветке")]:
         commands.add_parser(name, help=help_text).add_argument("sha")
     args = parser.parse_args()

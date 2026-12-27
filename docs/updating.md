@@ -1,26 +1,32 @@
 # Перенос релиза Telegram
 
-## Откуда берётся база
+## Текущая база
 
-В [NagramX a6c7d0ae](https://github.com/risin42/NagramX/commit/a6c7d0aec95f829a63aaa7bc591b8e809af84636) изменения 12.10.0 были перенесены без родительского коммита Telegram. Поэтому исходный `merge-base` двух проектов указывал на 11.2.3. В истории Nagram V уже есть одноразовый merge с [7df875ed1](https://github.com/TelegramMessenger/Telegram-Android/commit/7df875ed136ef9f5c6b5263fc1c7788948587f4d). Этот коммит Telegram включает 12.10.0 и исправления ссылок подмодулей и подключения jlatexmath. Дерево форка на момент привязки совпадает с архивным NagramX `2db685af`.
+Код 12.10.0 был перенесён в [NagramX](https://github.com/risin42/NagramX/commit/a6c7d0aec95f829a63aaa7bc591b8e809af84636) без соответствующей родительской связи в Git. В Nagram V стартовая привязка сделана в `58c7b1641` к `7df875ed1` с учётом двух исправлений сборки после 12.10.0.
 
-Теперь Git сам хранит номер последнего перенесённого коммита через родительские связи. Сохраняй merge-коммиты при интеграции. Squash, cherry-pick всего релиза и rebase с уплощением истории потеряют эту связь. Повторное слияние с `-s ours` пометит новые изменения принятыми без переноса кода.
+Для 13.4.6 родителем слияния выбран официальный [4a0740dc2](https://github.com/TelegramMessenger/Telegram-Android/commit/4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7). Для разрешения расхождений использован GPL-код [JArthur02/NagramXX, 33148e8d7](https://github.com/JArthur02/NagramXX/tree/33148e8d7754e57e8327becf4efd7d6e7ad10d91) от той же архивной базы, включая адаптации [13.0.3](https://github.com/JArthur02/NagramXX/commit/be097a6e5) и [13.4.6](https://github.com/JArthur02/NagramXX/commit/87a9a2403). Использованы исходники приложения, Gradle, генераторы ресурсов и патч битрейта звонков. Конфигурация, ключи подписи и автоматизация выпуска у Nagram V свои. Все 28 ревизий подмодулей соответствуют официальному клиенту.
 
-## Подготовка
+Для обновлений сохраняй merge-коммиты. При squash история Telegram перестанет быть частью истории ветки. Повторное слияние с `-s ours` пометит новые изменения принятыми без переноса кода.
 
-Работай из корня. В свежем клоне `fetch` добавляет remote `telegram`. В исходной рабочей копии также есть `nagramx/dev` для сравнения с архивом. Для частичного клона Git при необходимости догружает старые файлы по сети.
+## Получить список обновлений
+
+Нужен клон с полной историей коммитов. Выполняй команды из корня на чистой ветке.
 
 ```sh
 git switch main
 ./scripts/telegram fetch
-./scripts/telegram list
 ./scripts/telegram check
+./scripts/telegram list
 ```
 
-Выбирай SHA из списка. Между релизами могут быть дополнительные коммиты с исправлениями подмодулей. Их можно увидеть через `git log --first-parent --oneline HEAD..telegram/master`. Пример первого шага с 12.10.0 на 12.10.1 (7038) приведён ниже.
+`fetch` добавит remote `telegram` в свежем клоне. Команда `list` выводит базу, новые релизы и вершину. Если новых релизов нет, обновление не требуется. Между релизами бывают отдельные исправления подмодулей. Их видно в `git log --first-parent --oneline HEAD..telegram/master`.
+
+## Перенести один релиз
+
+Укажи SHA из списка вместо `<sha>`. При частичном клонировании Git догружает недостающие файлы по сети.
 
 ```sh
-target=62b56a07c
+target='<sha>'
 base=$(git merge-base HEAD telegram/master)
 git diff --dirstat=files,0 "$base" "$target"
 git diff "$base" "$target" -- .gitmodules gradle.properties TMessagesProj/build.gradle
@@ -28,36 +34,33 @@ git diff "$base" "$target" -- .gitmodules gradle.properties TMessagesProj/build.
 ./scripts/telegram start "$target"
 ```
 
-`start` требует чистое рабочее дерево, создаёт ветку `sync/telegram-<sha>` и останавливается перед коммитом. При конфликтах Git возвращает код 1. Посмотри `git status` и `git diff --name-only --diff-filter=U`. Для отмены во время слияния выполни `git merge --abort`, затем `git switch main`. Ветка остаётся на месте, чтобы ты мог вернуться в неё. Для повторного слияния в этой ветке используй `git merge --no-ff --no-commit --no-overwrite-ignore "$target"`.
+`start` создаёт ветку `sync/telegram-<sha>` и останавливается перед коммитом. При конфликтах проверь `git status`, затем `git diff --name-only --diff-filter=U`. Для просмотра трёх сторон конфликта используй `git show :1:путь` (база), `git show :2:путь` (форк) и `git show :3:путь` (Telegram). После правки добавляй отдельные файлы через `git add -- <путь>`. Для отмены во время слияния выполни `git merge --abort`, затем `git switch main`. Ветка сохранится.
 
-## Что посмотреть в первом слиянии
+Проверь даже автоматически объединённые файлы.
 
-| Область | Что проверить |
+| Область | На что обратить внимание |
 | --- | --- |
-| `gradle.properties` | Возьми `APP_VERSION_NAME` и `APP_VERSION_CODE` из Telegram. Оставь `APP_PACKAGE` и отдельный счётчик APK форка. |
-| Gradle и `buildSrc` | NagramX собирает приложение в `:TMessagesProj`. Проверь переход Billing 7.1.1 → 8.0.0 вместе с `BillingController`. Файлы `TMessagesProj_App*`, Dockerfile и генератор схемы из Telegram отсутствуют в структуре форка. Сохрани удаление ненужных файлов через `git rm -- <путь>` после просмотра их изменений. |
-| `FileLog`, `ApplicationLoader` | Проверь запуск нового `ANRDetector`, инициализацию логов и наличие используемых полей `BuildConfig`. В форке часть флагов хранится в `BuildVars`. |
-| `ChatAvatarContainer`, `FilterTabsView` | Сопоставь изменения в отображении заголовков и вкладок с настройками NagramX. Проверь на экране чата и в списке папок. |
-| JNI | OpenH264 и libyuv переходят в подмодули. Проверь `.gitmodules`, пути CMake и новые ревизии tlottie и jlatexmath. |
+| Gradle | Возьми версию и код Telegram. Сохрани `APP_PACKAGE`, отдельный `NAGRAMV_VERSION_CODE`, `:features`, сборку приложения в `:TMessagesProj` и условную конфигурацию Firebase. |
+| Схема и база данных | Сверь TL-классы и слой API, поля переводов и локальную историю сообщений. Проверь миграцию со сборки предыдущей версии. |
+| Мультимедиа | Сверь Media3, WebRTC, JNI и зависимости CMake. При обновлении tgcalls проверь [патч](../patches/tgcalls/0001-custom-audio-bitrate.patch) и [его применение](../TMessagesProj/jni/voip/nagramv_calls.cmake) к копиям исходников в каталоге сборки. |
+| Интерфейс | Проверь строки Nagram, новые вкладки, настройки приватности, экран входа и получение обновлений из своего репозитория. |
 
-Проверяй также файлы, в которых Git сам совместил изменения. Для просмотра трёх сторон конфликта используй `git show :1:путь` (база), `git show :2:путь` (форк) и `git show :3:путь` (Telegram). После правки добавляй отдельные файлы через `git add -- <путь>`. При следующих переходах отдельно проверяй изменения TL-схемы, хранилища сообщений, медиа и перенос JNI в подмодули.
+## Проверить и завершить
 
-## Проверка и завершение
-
-После разбора конфликтов и проверки адресов подмодулей выполни команды в своей ветке.
+После разрешения конфликтов и проверки адресов в `.gitmodules` выполни команды в своей ветке.
 
 ```sh
-git submodule sync --recursive
-git submodule update --init --recursive --depth=1 --jobs 4
+git submodule sync
+git submodule update --init --depth=1 --jobs 4
 git diff --cached --stat
-git diff --cached --check
 ./scripts/telegram check
 python3 -m unittest discover -s scripts/tests -v
 ./gradlew -p features test
 NATIVE_TARGET=arm64-v8a ./gradlew :TMessagesProj:assembleDebug
+./scripts/verify-apk TMessagesProj/build/outputs/apk/debug/*.apk
 ```
 
-Во время слияния `check` сверяет рабочие файлы с `MERGE_HEAD`, после коммита — с общей базой. Сверяются версия, код сборки Telegram и `TLRPC.LAYER`. Для проверки совместимости на телефоне открой старый диалог, отправь сообщение и медиа, проверь уведомления в фоне, звонок, перевод, настройки NagramX и новую функцию Telegram. Повтори запуск после остановки приложения.
+Во время слияния `check` сверяет рабочие файлы с `MERGE_HEAD`, после коммита — с общей базой. Проверяются версия, код Telegram, слой `TLRPC.LAYER` и зафиксированные в индексе SHA подмодулей. На телефоне проверь вход, старый диалог, отправку сообщений и медиа, уведомления в фоне, звонок, перевод, новые функции и перезапуск приложения.
 
 ```sh
 git commit
@@ -67,4 +70,4 @@ git switch main
 git merge --ff-only "$sync_branch"
 ```
 
-Если `main` за это время ушла вперёд, сначала влей её в ветку обновления и повтори проверки. Новые функции удобнее добавлять отдельными коммитами после успешного переноса релиза.
+Если `main` за это время ушла вперёд, сначала влей её в ветку обновления и повтори проверки.

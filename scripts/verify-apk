@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Verify the installable arm64 artifact locally and in CI.
+set -euo pipefail
+apk=${1:?Usage: ./scripts/verify-apk path/to/NagramV.apk}
+tools="${ANDROID_HOME:?Set ANDROID_HOME}/build-tools/36.0.0"
+"$tools/apksigner" verify --verbose --print-certs "$apk"
+python3 - "$tools/aapt2" "$apk" <<'PY'
+import re
+import subprocess
+import sys
+from pathlib import Path
+from zipfile import ZipFile
+
+tool, apk = sys.argv[1:]
+props = dict(line.split("=", 1) for line in Path("gradle.properties").read_text().splitlines()
+             if line and not line.startswith("#") and "=" in line)
+manifest = subprocess.check_output([tool, "dump", "badging", apk], text=True)
+package = next(line for line in manifest.splitlines() if line.startswith("package:"))
+print(package)
+for field, value in [("name", props["APP_PACKAGE"]), ("versionCode", props["NAGRAMV_VERSION_CODE"])]:
+    if f"{field}='{value}'" not in package:
+        sys.exit(f"Unexpected {field}, expected {value}")
+if f"versionName='{props['APP_VERSION_NAME']}" not in package:
+    sys.exit("Unexpected Telegram version")
+with ZipFile(apk) as files:
+    for name in ("classes.dex", "lib/arm64-v8a/libtmessages.49.so", "lib/arm64-v8a/libtwidget.so"):
+        if files.getinfo(name).file_size == 0:
+            sys.exit(f"Empty APK entry {name}")
+
+# Nagram settings resolve strings by name, which can be invisible to the shrinker.
+resources = subprocess.check_output([tool, "dump", "resources", apk], text=True)
+names = set(re.findall(r"resource 0x[0-9a-f]+ string/(\w+)", resources))
+expected = set()
+for path in Path("TMessagesProj/src/main/res/values").glob("strings_*.xml"):
+    expected.update(re.findall(r'<string name="(\w+)"', path.read_text()))
+if not expected or expected - names:
+    sys.exit(f"Check fork strings in APK, missing {sorted(expected - names)[:10]}")
+print(f"Verified {len(expected)} fork strings")
+PY
+sha256sum "$apk"
