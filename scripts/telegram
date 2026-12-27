@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Inspect or merge official Telegram releases. Only start changes the checkout."""
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+URL = "https://github.com/TelegramMessenger/Telegram-Android.git"
+REMOTE = "refs/remotes/telegram/master"
+SCHEMA = "TMessagesProj/src/main/java/org/telegram/tgnet/TLRPC.java"
+
+
+def git(*args, allowed=(0,)):
+    result = subprocess.run(["git", *args], stdout=subprocess.PIPE, text=True)
+    if result.returncode not in allowed:
+        raise SystemExit(result.returncode)
+    return result.stdout.strip()
+
+
+def fetch():
+    if "telegram" not in git("remote").splitlines():
+        git("remote", "add", "--no-tags", "-t", "master", "telegram", URL)
+    if git("remote", "get-url", "telegram") != URL:
+        sys.exit(f"Проверьте адрес remote telegram. Ожидается {URL}")
+    git("fetch", "--no-tags", "--no-recurse-submodules", "telegram",
+        f"refs/heads/master:{REMOTE}")
+
+
+def base_commit():
+    if not git("rev-parse", "--verify", "--quiet", REMOTE, allowed=(0, 1)):
+        sys.exit("Нет telegram/master. Выполните ./scripts/telegram fetch")
+    base = git("merge-base", "--all", "HEAD", REMOTE, allowed=(0, 1)).splitlines()
+    if len(base) != 1:
+        sys.exit("Нужна полная история форка с одной общей базой Telegram.")
+    return base[0]
+
+
+def target_commit(base, revision):
+    if not re.fullmatch(r"[0-9a-f]{7,40}", revision):
+        sys.exit("Укажите SHA из ./scripts/telegram list")
+    target = git("rev-parse", "--verify", revision + "^{commit}")
+    if target not in git("rev-list", "--first-parent", f"{base}..{REMOTE}").splitlines():
+        sys.exit("Выберите более новый коммит из основной линии telegram/master.")
+    return target
+
+
+def preview(target):
+    # merge-tree writes temporary Git objects, leaving the index and files alone.
+    result = git("merge-tree", "--write-tree", "--name-only", "--no-messages", "-z",
+                 "HEAD", target, allowed=(0, 1))
+    conflicts = result.rstrip("\0").split("\0")[1:]
+    print(f"HEAD → {target[:12]} · файлов с конфликтами {len(conflicts)}")
+    for path in conflicts:
+        print(path)
+
+
+def start(target):
+    if git("status", "--porcelain") or git("rev-parse", "-q", "--verify", "MERGE_HEAD", allowed=(0, 1)):
+        sys.exit("Сначала завершите текущее слияние и сохраните локальные изменения.")
+    branch = "sync/telegram-" + target[:12]
+    git("switch", "-c", branch)
+    print(f"Ветка {branch}. Для отмены незавершённого слияния используйте git merge --abort", flush=True)
+    subprocess.run(["git", "-c", "merge.conflictStyle=zdiff3", "merge",
+                    "--no-commit", "--no-ff", "--no-overwrite-ignore", target], check=True)
+
+
+def versions(read):
+    props = read("gradle.properties")
+    schema = read(SCHEMA)
+    fields = {}
+    for name in ("APP_VERSION_NAME", "APP_VERSION_CODE"):
+        fields[name] = re.findall(rf"^{name}\s*=\s*(\S+)", props, re.MULTILINE)
+    fields["LAYER"] = re.findall(r"\bint\s+LAYER\s*=\s*(\d+)\s*;", schema)
+    for key, matches in fields.items():
+        if len(matches) != 1:
+            sys.exit(f"Не удалось однозначно определить {key}. Проверьте формат исходников.")
+    return {key: values[0] for key, values in fields.items()}
+
+
+def check(base):
+    if git("ls-files", "-u"):
+        sys.exit("Остались неразрешённые конфликты.")
+    pending = git("rev-parse", "-q", "--verify", "MERGE_HEAD", allowed=(0, 1))
+    if pending and pending in git("rev-list", "--first-parent", f"{base}..{REMOTE}").splitlines():
+        base = pending
+    expected = versions(lambda path: git("show", f"{base}:{path}"))
+    actual = versions(lambda path: Path(path).read_text(encoding="utf-8"))
+    print("Telegram", base[:12], *actual.values())
+    errors = [f"{key} = {actual[key]}, ожидается {value}"
+              for key, value in expected.items() if actual[key] != value]
+    if errors:
+        sys.exit("\n".join(errors))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("fetch", help="обновить telegram/master")
+    commands.add_parser("list", help="показать доступные релизы от старых к новым")
+    commands.add_parser("check", help="сверить версию и слой API с базой или текущим слиянием")
+    for name, help_text in [("preview", "проверить слияние с HEAD"), ("start", "начать слияние в новой ветке")]:
+        commands.add_parser(name, help=help_text).add_argument("sha")
+    args = parser.parse_args()
+    if git("rev-parse", "--show-prefix"):
+        sys.exit("Запускайте из корня репозитория.")
+    if args.command == "fetch":
+        fetch()
+        return
+    base = base_commit()
+    if args.command == "list":
+        print("База", git("log", "-1", "--format=%h %s", base))
+        print(git("log", "--reverse", "--first-parent", "--format=%h %s",
+                  "--grep=^update to ", "-i", f"{base}..{REMOTE}"))
+        print("Вершина", git("log", "-1", "--format=%h %s", REMOTE))
+    elif args.command == "check":
+        check(base)
+    else:
+        target = target_commit(base, args.sha)
+        if args.command == "preview":
+            preview(target)
+        else:
+            start(target)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.returncode)

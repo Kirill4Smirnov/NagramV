@@ -1,92 +1,52 @@
-# Nagram X
+# Nagram V
 
-> [!IMPORTANT]
-> This project is archived and no longer maintained. No further updates, bug fixes, or support will be provided. The source code and existing releases remain available for reference and for anyone who wishes to continue development in a fork.
+Личный Android-клиент на основе [NagramX](https://github.com/risin42/NagramX/tree/2db685af00a4352c877ecf96474cbf0494284715). Стартовая версия — Telegram 12.10.0 (7031), слой API 229. Код и история NagramX сохранены. Новые версии [Telegram Android](https://github.com/TelegramMessenger/Telegram-Android) переносятся через обычный Git merge.
 
-## Archived Downloads
+## Первые шаги
 
-Previously published versions remain available through:
+Открывай корень проекта в Android Studio. Для Git-команд нужен Git 2.43+ и Python 3.10+, для Gradle — JDK 21. На NixOS можно войти в окружение через `nix-shell`. В свежем клоне нужна история Git без ограничения глубины.
 
-* [Telegram Channel](https://t.me/NagramX)
-* [GitHub Releases](https://github.com/risin42/NagramX/releases)
+```sh
+./scripts/telegram fetch
+./scripts/telegram check
+./scripts/telegram list
+./scripts/telegram preview 62b56a07c
+```
 
-## Verify APK
+Последняя команда показывает конфликты при переходе на 12.10.1. Она сравнивает последний коммит с указанным SHA и не меняет рабочие файлы. После переноса релиза выбери следующий SHA из списка.
 
-Official APKs use the following Android signing certificate:
+* [Как обновлять Telegram](docs/updating.md) — ветки, конфликты, подмодули и проверка перед слиянием.
+* [Как добавить функцию](docs/features.md) — куда вынести логику и как подключить её к экрану.
+* [Пример настройки](local.properties.example) — локальные параметры сборки.
 
-* Package name: `nu.gpu.nagram` / `nu.gpu.nagramx` (base version)
-* SHA-256: `0D:51:91:56:E8:0C:91:8C:28:C4:80:BF:D1:3F:31:6A:3B:3B:F7:22:DB:53:2F:AB:74:66:0E:C8:E5:C5:06:A1`
+## Быстрые проверки без Android SDK
 
-## Compilation Guide
+```sh
+python3 -m unittest discover -s scripts/tests -v
+./gradlew -p features test
+```
 
-1. Clone the repository with its submodules:
+Обе команды запускаются и в [GitHub Actions](.github/workflows/checks.yml). Ручной запуск workflow дополнительно проверяет сборку arm64 с тестовыми значениями API. Публикации APK нет.
 
-    ```bash
-    git clone --recursive --shallow-submodules https://github.com/risin42/NagramX.git NagramX
-    ```
+## Сборка для телефона
 
-    If you already cloned the repository without submodules, run:
+1. Установи Android SDK Platform 37.0, Build Tools 36.0.0, NDK 27.2.12479018 и CMake 3.31.6. Укажи SDK через `ANDROID_HOME` или `sdk.dir` в `local.properties`. На NixOS для этих пакетов есть `nix-shell --arg android true`. Он использует настройки nixpkgs для лицензии Android SDK и несвободных пакетов. Если используешь этот режим, оставь `sdk.dir` закомментированным.
+2. Получи свои `api_id` и `api_hash` на [my.telegram.org](https://my.telegram.org/apps). Скопируй `local.properties.example` в `local.properties` или дополни файл, созданный Android Studio. Заполни `TELEGRAM_APP_ID` и `TELEGRAM_APP_HASH`. Можно передать их через одноимённые переменные окружения.
+3. Для большинства современных телефонов подойдёт arm64. Для другого устройства уточни ABI командой `adb shell getprop ro.product.cpu.abi`.
 
-    ```bash
-    git submodule update --init --recursive --depth=1
-    ```
+```sh
+git submodule update --init --recursive --depth=1 --jobs 4
+NATIVE_TARGET=arm64-v8a ./gradlew :TMessagesProj:assembleDebug
+```
 
-2. Obtain API credentials (`TELEGRAM_APP_ID` and `TELEGRAM_APP_HASH`) from [Telegram Developer Portal](https://my.telegram.org/auth). Create `local.properties` in the project root with:
+APK появится в `TMessagesProj/build/outputs/apk/debug/`. Пакет `dev.nagramv.app` устанавливается рядом с NagramX. Для него потребуется отдельный вход. Не удаляй старое приложение ради проверки новой сборки.
 
-   ```properties
-   TELEGRAM_APP_ID=<your_telegram_app_id>
-   TELEGRAM_APP_HASH=<your_telegram_app_hash>
-   ```
+Для постоянного использования задай свой `KEYSTORE_FILE` и параметры подписи из примера, затем собирай `:TMessagesProj:assembleRelease`. Сохрани резервную копию ключа. У debug и release один ID приложения и разные подписи. Для перехода между ними понадобится удалить установленную сборку Nagram V вместе с её локальными данными. Для обновлений одной линии используй один ключ и увеличивай `NAGRAMV_VERSION_CODE` в `gradle.properties`.
 
-3. For APK signing: Replace `release.keystore` with your keystore and add signing configuration to `local.properties`:
+## Отличия от NagramX
 
-   ```properties
-   KEYSTORE_PASS=<your_keystore_password>
-   ALIAS_NAME=<your_alias_name>
-   ALIAS_PASS=<your_alias_password>
-   ```
+* Обновления APK из канала NagramX отключены. Для установки новых сборок используй собственный APK.
+* Google Maps использует локальный `GOOGLE_MAPS_API_KEY`. Для FCM нужен собственный `TMessagesProj/google-services.json` под пакет форка. Без него проверь фоновые уведомления или настрой UnifiedPush. Сбор Crashlytics и вход через passkeys выключены.
+* В коде и интерфейсе остались ссылки на оригинальный проект. Свою версию сборки и номер базового Telegram можно увидеть в настройках.
 
-4. For FCM support: Replace `TMessagesProj/google-services.json` with your own configuration file.
-
-5. Replace project-specific metadata:
-
-    - Set your Google Maps API key in the `com.google.android.maps.v2.API_KEY` meta-data entry in `TMessagesProj/src/main/AndroidManifest.xml`.
-    - Set `BaseRemoteHelper.CHANNEL_METADATA_ID` in `TMessagesProj/src/main/java/tw/nekomimi/nekogram/helpers/remote/BaseRemoteHelper.java` to your metadata channel's numeric ID, without the `-100` prefix.
-
-6. Open the project in Android Studio to start building.
-
-## GitHub Actions Build
-
-The workflow can be used from a fork of this repository.
-
-1. Replace `TMessagesProj/release.keystore` with your keystore file.
-
-2. Configure `local.properties` with the following:
-
-   ```properties
-   KEYSTORE_PASS=<your_keystore_password>
-   ALIAS_NAME=<your_alias_name>
-   ALIAS_PASS=<your_alias_password>
-   TELEGRAM_APP_ID=<your_telegram_app_id>
-   TELEGRAM_APP_HASH=<your_telegram_app_hash>
-   ```
-
-   Base64 encode the contents of this file.
-
-3. Configure GitHub Action secrets:
-   - `LOCAL_PROPERTIES`: Base64-encoded content from step 2
-   - `HELPER_BOT_TOKEN`: Telegram bot token from [@Botfather](https://t.me/Botfather) (e.g., `1111:abcd`)
-   - `HELPER_BOT_TARGET`: Primary Telegram chat ID (e.g., `777000`)
-   - `HELPER_BOT_CANARY_TARGET`: Chat ID for test builds and metadata (can match `HELPER_BOT_TARGET`)
-
-4. Trigger the Release Build workflow.
-
-## Acknowledgments
-
-- [AyuGram](https://github.com/AyuGram/AyuGram4A)
-- [Cherrygram](https://github.com/arsLan4k1390/Cherrygram)
-- [Dr4iv3rNope](https://github.com/Dr4iv3rNope/NotSoAndroidAyuGram)
-- [exteraGram](https://github.com/exteraSquad/exteraGram)
-- [Nagram](https://github.com/NextAlone/Nagram)
-- [Nekogram](https://github.com/Nekogram/Nekogram)
-- [OctoGram](https://github.com/OctoGramApp/OctoGram)
+Лицензия форка — [GPL-3.0](LICENSE). Благодарности [авторам NagramX и проектам, на которых он основан](https://github.com/risin42/NagramX#acknowledgments).
