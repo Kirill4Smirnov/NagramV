@@ -8,8 +8,8 @@ https://raw.githubusercontent.com/Kirill4Smirnov/NagramV/fdroid/repo?fingerprint
 
 ![QR-код репозитория](repo/index.png)
 
-**Nagram V 13.4.6 (2)** · Android 8.1+ · arm64. Эта сборка требует свои api_id и api_hash при первом входе.
+**Nagram V 13.4.6 (3)** · Android 8.1+ · arm64. Вход по номеру телефона. Свой API можно выбрать в меню экрана входа.
 
-[Исходный код этой версии](https://github.com/Kirill4Smirnov/NagramV/tree/d573925499c250482ff05ab3244e1fc02eb7abce) · [APK](repo/dev.nagramv.app_2.apk)
+[Исходный код этой версии](https://github.com/Kirill4Smirnov/NagramV/tree/dbf478789a1f488c6b0d60722f2e5b267a9f48cf) · [Скачать APK](https://raw.githubusercontent.com/Kirill4Smirnov/NagramV/fdroid/repo/dev.nagramv.app_3.apk)
 
-SHA-256 APK `c40ef644ccf0dc9a480fe28991b9f3055e36c097caf8b285bb537b700290e623`
+SHA-256 APK `e1496b3fd5ac21522474109e2fc3d25a509039bfee1dee0103f7af34f28a208f`
