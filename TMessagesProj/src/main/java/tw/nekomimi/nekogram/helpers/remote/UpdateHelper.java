@@ -201,6 +201,11 @@ public class UpdateHelper extends BaseRemoteHelper {
     }
 
     public void checkNewVersionAvailable(Delegate delegate, boolean updateAlways) {
+        // The archived NagramX channel only serves APKs signed by the original authors.
+        if (!"nu.gpu.nagram".equals(BuildConfig.APPLICATION_ID)) {
+            delegate.onTLResponse(null, null);
+            return;
+        }
         this.updateAlways = updateAlways;
         load(delegate);
     }

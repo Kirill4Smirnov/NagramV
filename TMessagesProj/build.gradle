@@ -3,10 +3,14 @@ import org.gradle.internal.os.OperatingSystem
 
 plugins {
     id 'com.android.application'
-    id 'com.google.gms.google-services'
-    id 'com.google.firebase.crashlytics'
     id 'org.telegram.lottie-meta'
     id 'idea'
+}
+
+def hasFirebase = file('google-services.json').isFile()
+if (hasFirebase) {
+    apply plugin: 'com.google.gms.google-services'
+    apply plugin: 'com.google.firebase.crashlytics'
 }
 
 idea {
@@ -24,34 +28,29 @@ idea {
 def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
 def commitId = System.getenv('COMMIT_ID')
 def verName = "${APP_VERSION_NAME}${commitId?.take(7) ? "-${commitId.take(7)}" : ''}"
-def verCode = 1261
+def verCode = NAGRAMV_VERSION_CODE.toInteger()
 
 def officialVer = APP_VERSION_NAME
 def officialCode = APP_VERSION_CODE
 
-def keystorePwd = null
-def alias = null
-def pwd = null
-
-Properties properties
-def base64 = System.getenv('LOCAL_PROPERTIES')
-if (base64 != null && !base64.isBlank()) {
-    properties = new Properties()
-    properties.load(new ByteArrayInputStream(Base64.decoder.decode(base64)))
-} else if (project.rootProject.file('local.properties').exists()) {
-    properties = new Properties()
-    properties.load(project.rootProject.file('local.properties').newDataInputStream())
+def local = new Properties()
+def configFile = rootProject.file('local.properties')
+if (configFile.isFile()) {
+    configFile.withInputStream { local.load(it) }
 }
+def setting = { key -> local.getProperty(key) ?: System.getenv(key) }
+def appId = setting('TELEGRAM_APP_ID')
+def appHash = setting('TELEGRAM_APP_HASH')
+def hasCredentials = appId?.isInteger() && (appId ==~ /[1-9][0-9]{0,9}/) && (appHash ==~ /[a-fA-F0-9]{32}/)
 
-if (properties != null) {
-    keystorePwd = properties.getProperty('KEYSTORE_PASS')
-    alias = properties.getProperty('ALIAS_NAME')
-    pwd = properties.getProperty('ALIAS_PASS')
+tasks.register('checkTelegramCredentials') {
+    doLast {
+        if (!hasCredentials) {
+            throw new GradleException('Set TELEGRAM_APP_ID and TELEGRAM_APP_HASH in local.properties or the environment.')
+        }
+    }
 }
-
-keystorePwd = keystorePwd ?: System.getenv('KEYSTORE_PASS')
-alias = alias ?: System.getenv('ALIAS_NAME')
-pwd = pwd ?: System.getenv('ALIAS_PASS')
+tasks.named('preBuild') { dependsOn 'checkTelegramCredentials' }
 
 def nativeTarget = System.getenv('NATIVE_TARGET') ?: ''
 
@@ -103,20 +102,13 @@ android {
         versionName verName
         versionCode verCode
 
-        // obtain your own keys at https://core.telegram.org/api/obtaining_api_id
-        def appId = '6'
-        def appHash = 'eb06d4abfb49dc3eeb1aeb98ae0f581e'
-
-        if (properties != null) {
-            appId = properties.getProperty('TELEGRAM_APP_ID') ?: System.getenv('TELEGRAM_APP_ID') ?: appId
-            appHash = properties.getProperty('TELEGRAM_APP_HASH') ?: System.getenv('TELEGRAM_APP_HASH') ?: appHash
-        }
-
+        manifestPlaceholders.mapsApiKey = setting('GOOGLE_MAPS_API_KEY') ?: ''
+        buildConfigField 'boolean', 'HAS_FIREBASE', hasFirebase.toString()
         buildConfigField 'String', 'BUILD_VERSION_STRING', '"' + verName + '"'
         buildConfigField 'String', 'OFFICIAL_VERSION', '"' + officialVer + '"'
         buildConfigField 'int', 'OFFICIAL_VERSION_CODE', officialCode + ''
-        buildConfigField 'int', 'APP_ID', appId
-        buildConfigField 'String', 'APP_HASH', '"' + appHash + '"'
+        buildConfigField 'int', 'APP_ID', hasCredentials ? appId : '0'
+        buildConfigField 'String', 'APP_HASH', '"' + (hasCredentials ? appHash : '') + '"'
         buildConfigField 'long', 'BUILD_TIMESTAMP', buildTimestamp + 'L'
 
         externalNativeBuild {
@@ -155,10 +147,10 @@ android {
 
     signingConfigs {
         release {
-            storeFile project.file('release.keystore')
-            storePassword keystorePwd
-            keyAlias alias
-            keyPassword pwd
+            storeFile rootProject.file(setting('KEYSTORE_FILE') ?: 'signing/release.jks')
+            storePassword setting('KEYSTORE_PASS')
+            keyAlias setting('ALIAS_NAME')
+            keyPassword setting('ALIAS_PASS')
         }
     }
 
@@ -168,7 +160,7 @@ android {
             debuggable = true
             jniDebuggable = true
             multiDexEnabled = true
-            signingConfig = signingConfigs.release
+            signingConfig = signingConfigs.debug
         }
 
         staging {
@@ -202,7 +194,7 @@ android {
 androidComponents {
     onVariants(selector().all()) { variant ->
         variant.outputs.forEach { output ->
-            String gramName = 'NagramX'
+            String gramName = 'NagramV'
             String first = String.format('%s-v%s(%s)', gramName, verName, verCode)
             output.outputFileName.set(
                 output.outputFileName.get()
@@ -221,6 +213,8 @@ configurations.configureEach {
 }
 
 dependencies {
+    implementation project(':features')
+
     // official
     implementation 'androidx.core:core-ktx:1.19.0'
     implementation 'androidx.palette:palette-ktx:1.0.0'

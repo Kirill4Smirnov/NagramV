@@ -44,11 +44,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import dev.nagramv.features.about.BuildLabel;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.MessageHelper;
 import xyz.nextalone.nagram.NaConfig;
@@ -190,8 +190,9 @@ public class AndroidUtil {
 
     @SuppressWarnings("ConstantValue")
     public static String getVersionText() {
-        String versionName = "release".equals(BuildConfig.BUILD_TYPE) && !BuildVars.LOGS_ENABLED ? BuildConfig.VERSION_NAME.split("-")[0] : BuildConfig.VERSION_NAME;
-        return "Nagram X v" + versionName + "(" + BuildConfig.VERSION_CODE + ") " + Build.SUPPORTED_ABIS[0].toLowerCase(Locale.ROOT) + " " + BuildConfig.BUILD_TYPE + (BuildVars.LOGS_ENABLED ? " " + BuildConfig.BUILD_TIMESTAMP : "");
+        return BuildLabel.format(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE,
+                BuildConfig.OFFICIAL_VERSION_CODE, Build.SUPPORTED_ABIS[0], BuildConfig.BUILD_TYPE,
+                BuildVars.LOGS_ENABLED, BuildConfig.BUILD_TIMESTAMP);
     }
 
     /*<!-- Controls the navigation bar interaction mode:

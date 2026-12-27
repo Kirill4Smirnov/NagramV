@@ -14,3 +14,10 @@ TMessagesProj/jniLibs/
 TMessagesProj/jniRes/
 TMessagesProj/afat/
 TMessagesProj/jni/ffmpeg/build_android
+# Local Nagram V configuration and signing material
+**/google-services.json
+*.keystore
+*.jks
+*.p12
+.env
+__pycache__/

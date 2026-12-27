@@ -1,0 +1,6 @@
+// Also allow ./gradlew -p features test on machines without the Android SDK.
+rootProject.name = 'features'
+
+dependencyResolutionManagement {
+    repositories { mavenCentral() }
+}

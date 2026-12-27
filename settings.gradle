@@ -23,5 +23,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "NagramX"
+rootProject.name = "NagramV"
+include ':features'
 include ':TMessagesProj'

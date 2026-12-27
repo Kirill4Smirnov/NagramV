@@ -1,0 +1,10 @@
+# https://my.telegram.org/apps
+TELEGRAM_APP_ID=
+TELEGRAM_APP_HASH=
+# sdk.dir=/absolute/path/to/Android/Sdk
+# GOOGLE_MAPS_API_KEY=
+# Release / staging only
+# KEYSTORE_FILE=/absolute/path/to/nagramv.jks
+# KEYSTORE_PASS=
+# ALIAS_NAME=
+# ALIAS_PASS=
