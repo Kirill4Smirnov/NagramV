@@ -176,9 +176,9 @@
     <string name="UseChatAttachEnterMenuNotice">Кнопка отправки будет заменена на расширенное меню.</string>
     <string name="DisableLinkPreviewByDefault">Отправлять ссылки без предпросмотра</string>
     <string name="CustomApi">Выбрать API</string>
-    <string name="UseCustomApiNotice">Войдите в систему, используя пользовательский API. Если вы не можете зарегистрироваться или войти в систему, это может помочь.\n\nПримечание: FCM не будет работать, если вы используете пользовательский API.</string>
-    <string name="CustomApiNo">Не использовать (рекомендуется)</string>
-    <string name="CustomApiInput">Ввести вручную</string>
+    <string name="UseCustomApiNotice">Для обычного входа по номеру оставь встроенный API. Свой API можно указать для всех аккаунтов в приложении. После смены потребуется перезапуск. С собственным API уведомления FCM недоступны.</string>
+    <string name="CustomApiNo">Встроенный API Nagram V (по умолчанию)</string>
+    <string name="CustomApiInput">Свой API</string>
     <string name="LinkedGroupChat">Привязанная группа</string>
     <string name="LinkedChannelChat">Привязанный канал</string>
     <string name="ChangeTranslateProvider">Изменить сервис перевода</string>

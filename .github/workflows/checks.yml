@@ -36,6 +36,20 @@ jobs:
       NATIVE_TARGET: arm64-v8a
       COMMIT_ID: ${{ github.sha }}
     steps:
+      - name: Check whether a phone-ready APK can be built
+        id: api
+        env:
+          HAS_ID: ${{ secrets.TELEGRAM_APP_ID != '' }}
+          HAS_HASH: ${{ secrets.TELEGRAM_APP_HASH != '' }}
+        run: |
+          if [[ "$HAS_ID" != "$HAS_HASH" || ("$HAS_ID" == false && "$GITHUB_EVENT_NAME" == workflow_dispatch) ]]; then
+            echo "::error::Set both TELEGRAM_APP_ID and TELEGRAM_APP_HASH in Actions secrets."
+            exit 1
+          fi
+          if [[ "$HAS_ID" == false ]]; then
+            echo "Android tests only. Set TELEGRAM_APP_ID and TELEGRAM_APP_HASH in Actions secrets to build an APK." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "ready=$HAS_ID" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -47,12 +61,19 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: 'build-tools;36.0.0 ndk;27.2.12479018 ndk;28.2.13676358 platforms;android-36 platforms;android-37.0 cmake;3.31.6 cmake;3.22.1'
-      - name: Run Android unit tests and build test APK without embedded credentials
-        if: ${{ !inputs.release }}
-        run: ./gradlew --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx8G -Dfile.encoding=UTF-8" :TMessagesProj:testDebugUnitTest :TMessagesProj:assembleStaging
-      - name: Build signed APK
-        if: inputs.release
+      - name: Run Android unit tests
+        run: ./gradlew --no-configuration-cache :TMessagesProj:testDebugUnitTest
+      - name: Build staging APK
+        if: steps.api.outputs.ready == 'true' && !inputs.release
         env:
+          TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+          TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
+        run: ./gradlew --no-daemon --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx8G -Dfile.encoding=UTF-8" :TMessagesProj:assembleStaging
+      - name: Build signed APK
+        if: steps.api.outputs.ready == 'true' && inputs.release
+        env:
+          TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+          TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
           ALIAS_NAME: ${{ secrets.ALIAS_NAME }}
@@ -66,6 +87,7 @@ jobs:
           ./gradlew --no-daemon --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx8G -Dfile.encoding=UTF-8" :TMessagesProj:assembleRelease
       - name: Verify APK
         id: apk
+        if: steps.api.outputs.ready == 'true'
         run: |
           shopt -s nullglob
           files=(TMessagesProj/build/outputs/apk/*/*.apk)
@@ -73,6 +95,7 @@ jobs:
           ./scripts/verify-apk "${files[0]}"
           echo "path=${files[0]}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
+        if: steps.api.outputs.ready == 'true'
         with:
           path: ${{ steps.apk.outputs.path }}
           archive: false

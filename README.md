@@ -6,15 +6,21 @@
 
 Пакет `dev.nagramv.app` устанавливается рядом с NagramX. Для него нужен отдельный вход. Не удаляй старый клиент до проверки новой сборки.
 
-1. В [Actions](https://github.com/Kirill4Smirnov/NagramV/actions/workflows/checks.yml) открой успешный запуск с задачей **android**. Скачай APK из **Artifacts**. Сборка рассчитана на **arm64-v8a**, Android 8.1 и выше. Для скачивания артефакта войди в GitHub.
-2. Если в APK нет встроенных API-данных, перед входом открой меню **⋮ → Выбрать API** или нажми кнопку продолжения. Введи свои `api_id` и `api_hash` с [my.telegram.org/apps](https://my.telegram.org/apps) и подтверди перезапуск. Эти данные хранятся в настройках приложения. Не отправляй их в issues или в чат.
-3. Войди в аккаунт. Проверь получение сообщений при закрытом приложении. Без Firebase используется встроенная служба уведомлений, поэтому в шторке может появиться постоянное уведомление. В настройках можно выбрать UnifiedPush. FCM при ручном вводе API не работает.
+1. В [Actions](https://github.com/Kirill4Smirnov/NagramV/actions/workflows/checks.yml) выбери запуск с файлом APK в **Artifacts**. Сборка рассчитана на **arm64-v8a**, Android 8.1 и выше. Для скачивания войди в GitHub.
+2. Установи APK, введи номер телефона и следуй подсказкам Telegram. Если включена двухэтапная аутентификация, потребуется пароль. Данные приложения уже есть в APK. Вводить их на телефоне не нужно.
+3. Проверь получение сообщений при закрытом приложении. Без Firebase используется встроенная служба уведомлений, поэтому в шторке может появиться постоянное уведомление. В настройках можно выбрать UnifiedPush.
+
+**Свой API — по желанию.** На экране ввода номера открой **⋮ → Выбрать API → Свой API**, введи свои `api_id` и `api_hash` и подтверди перезапуск. Этот выбор действует для всех аккаунтов. Данные сохраняются в настройках приложения. Чтобы удалить их, выбери **Встроенный API Nagram V** в том же меню. В обоих режимах вход в аккаунт нужно подтвердить через Telegram.
 
 **Подпись важна для обновлений.** У сборок `staging` отключена отладка и включены оптимизации релиза. Подпись берётся из локального Android debug keystore. В GitHub Actions этот ключ временный и меняется между запусками. Для постоянного использования выбери release с собственным постоянным ключом. Android не установит APK с другой подписью поверх предыдущего. Удаление Nagram V сотрёт его локальные данные.
 
 ## Собрать свой APK
 
 Нужны Git 2.43+, JDK 21 и Android SDK. Для приложения используются Platform 37.0, Build Tools 36.0.0, NDK 27.2.12479018 и CMake 3.31.6. Для включённой сборки Media3 также предусмотрены Platform 36, NDK 28.2.13676358 и CMake 3.22.1. На NixOS есть `nix-shell --arg android true` с этими пакетами. Для него действуют настройки nixpkgs для лицензии Android SDK и несвободных пакетов.
+
+Для сборки APK один раз получи `api_id` и `api_hash` приложения на [my.telegram.org/apps](https://my.telegram.org/apps). Укажи их в `local.properties` по [примеру](local.properties.example) или задай переменные окружения `TELEGRAM_APP_ID` и `TELEGRAM_APP_HASH`. Не добавляй эти значения в Git. Из готового APK их можно извлечь.
+
+Для проверки кода без ключей запусти после подготовки подмодулей `NATIVE_TARGET=arm64-v8a ./gradlew :TMessagesProj:testDebugUnitTest`.
 
 ```sh
 git submodule sync
@@ -25,17 +31,18 @@ NATIVE_TARGET=arm64-v8a ./gradlew --no-configuration-cache -Dorg.gradle.jvmargs=
 
 Сборка и проверка используют SDK из `ANDROID_HOME`. В Android Studio открывай корень проекта. Вложенные подмодули сторонних библиотек не нужны.
 
-* Для входа без ввода API на телефоне заполни в `local.properties` параметры `TELEGRAM_APP_ID` и `TELEGRAM_APP_HASH` из [примера](local.properties.example). Эти значения попадут в APK. Сборку с личными данными оставляй у себя.
 * Для подписи release укажи `KEYSTORE_FILE`, `KEYSTORE_PASS`, `ALIAS_NAME` и `ALIAS_PASS`. Запусти `NATIVE_TARGET=arm64-v8a ./gradlew --no-configuration-cache :TMessagesProj:assembleRelease`. Сохрани резервную копию ключа. Для следующих сборок увеличивай `NAGRAMV_VERSION_CODE` в `gradle.properties`.
 * Для Google Maps укажи `GOOGLE_MAPS_API_KEY`. Для FCM нужен собственный `TMessagesProj/google-services.json` под пакет форка и соответствующая конфигурация Telegram API. Сбор Crashlytics и passkeys отключены.
 
 ## Сборки на GitHub
 
-[Workflow](.github/workflows/checks.yml) запускает быстрые тесты при push и pull request. Push в ветку `sync/telegram-*` дополнительно запускает модульные тесты приложения и собирает APK `staging` без встроенных API-данных. Ручной **Run workflow** доступен после попадания workflow в основную ветку. Артефакт проходит проверку подписи, пакета, версии, нативных библиотек, эмодзи, локализации и строк интерфейса. Срок хранения — 7 дней.
+[Workflow](.github/workflows/checks.yml) запускает быстрые тесты при push и pull request. Push в ветку `sync/telegram-*` дополнительно запускает модульные тесты приложения. Без данных приложения автоматическая проверка завершается без APK.
 
-Для подписанного APK добавь в **Settings → Secrets and variables → Actions** секреты `KEYSTORE_BASE64` (содержимое своего keystore в Base64), `KEYSTORE_PASS`, `ALIAS_NAME`, `ALIAS_PASS`. Запускай с флагом **release** только на доверенной ревизии. Telegram API вводится на устройстве. Публичный релиз автоматически не создаётся.
+Для сборки на GitHub добавь `TELEGRAM_APP_ID` и `TELEGRAM_APP_HASH` в [Actions secrets](https://github.com/Kirill4Smirnov/NagramV/settings/secrets/actions). Следующий push в доверенную ветку `sync/telegram-*` соберёт APK `staging`. В публичном репозитории этот файл смогут скачать пользователи GitHub. Срок хранения — 7 дней. Перед загрузкой workflow проверяет подпись, пакет, версию, нативные библиотеки, эмодзи, локализацию и строки интерфейса.
 
-Клиент проверяет [GitHub Releases этого проекта](https://github.com/Kirill4Smirnov/NagramV/releases) по тегам вида `v13.4.6-2`. Число после дефиса — код APK. Для обновления используй тот же ключ. Ссылка в клиенте ведёт на страницу релиза. Артефакты Actions в список обновлений не попадают.
+Для постоянной подписи добавь также `KEYSTORE_BASE64` (содержимое своего keystore в Base64), `KEYSTORE_PASS`, `ALIAS_NAME`, `ALIAS_PASS`. Ручной **Run workflow** доступен после попадания workflow в основную ветку. Запускай с флагом **release** только на доверенной ревизии. Публичный релиз автоматически не создаётся.
+
+Клиент проверяет [GitHub Releases этого проекта](https://github.com/Kirill4Smirnov/NagramV/releases) по тегам вида `v13.4.6-3`. Число после дефиса — код APK. Для обновления используй тот же ключ. Ссылка в клиенте ведёт на страницу релиза. Артефакты Actions в список обновлений не попадают.
 
 ## Разработка
 

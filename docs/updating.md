@@ -47,7 +47,7 @@ git diff "$base" "$target" -- .gitmodules gradle.properties TMessagesProj/build.
 
 ## Проверить и завершить
 
-После разрешения конфликтов и проверки адресов в `.gitmodules` выполни команды в своей ветке.
+После разрешения конфликтов и проверки адресов в `.gitmodules` выполни команды в своей ветке. Для последних двух команд нужны [данные приложения Telegram](../README.md#собрать-свой-apk). Проверь, что инициализация соединения, вход по номеру и по QR-коду используют один и тот же API из `NekoXConfig`. Для первого входа должен быть выбран встроенный API. Проверь также смену и сброс API в меню экрана входа.
 
 ```sh
 git submodule sync
@@ -56,7 +56,8 @@ git diff --cached --stat
 ./scripts/telegram check
 python3 -m unittest discover -s scripts/tests -v
 ./gradlew -p features test
-NATIVE_TARGET=arm64-v8a ./gradlew --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx8G -Dfile.encoding=UTF-8" :TMessagesProj:testDebugUnitTest :TMessagesProj:assembleStaging
+NATIVE_TARGET=arm64-v8a ./gradlew :TMessagesProj:testDebugUnitTest
+NATIVE_TARGET=arm64-v8a ./gradlew --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx8G -Dfile.encoding=UTF-8" :TMessagesProj:assembleStaging
 ./scripts/verify-apk TMessagesProj/build/outputs/apk/staging/*.apk
 ```
 

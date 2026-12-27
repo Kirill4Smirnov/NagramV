@@ -7,14 +7,12 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.text.InputType;
-import android.text.TextUtils;
 import android.view.View;
 import android.widget.EditText;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildConfig;
-import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.PushListenerController;
 import org.telegram.messenger.R;
@@ -24,8 +22,8 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.LaunchActivity;
 
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicInteger;
 
+import dev.nagramv.features.login.TelegramApi;
 import kotlin.Unit;
 import tw.nekomimi.nekogram.helpers.AppRestartHelper;
 import tw.nekomimi.nekogram.ui.BottomBuilder;
@@ -37,33 +35,21 @@ public class NekoXConfig {
     public static final int TITLE_TYPE_ICON = 1;
     public static final int TITLE_TYPE_MIX = 2;
 
-    public static final int API_TYPE_DEFAULT = 0;
-    public static final int API_TYPE_CUSTOM = 3;
-
-    public static SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("nekox_config", Context.MODE_PRIVATE);
-
-    public static int customApi = preferences.getInt("custom_api", 0);
-    public static int customAppId = preferences.getInt("custom_app_id", 0);
-    public static String customAppHash = preferences.getString("custom_app_hash", "");
+    private static final int API_TYPE_CUSTOM = 3;
+    private static final SharedPreferences preferences =
+            ApplicationLoader.applicationContext.getSharedPreferences("nekox_config", Context.MODE_PRIVATE);
+    private static final TelegramApi api = TelegramApi.select(
+            BuildConfig.APP_ID, BuildConfig.APP_HASH,
+            preferences.getInt("custom_api", 0) == API_TYPE_CUSTOM,
+            preferences.getInt("custom_app_id", 0),
+            preferences.getString("custom_app_hash", ""));
 
     public static int currentAppId() {
-        return customApi == API_TYPE_CUSTOM ? customAppId : BuildConfig.APP_ID;
+        return api.id;
     }
 
     public static String currentAppHash() {
-        return customApi == API_TYPE_CUSTOM ? customAppHash : BuildConfig.APP_HASH;
-    }
-
-    public static boolean needsApiSetup() {
-        return currentAppId() <= 0 || TextUtils.isEmpty(currentAppHash());
-    }
-
-    public static void saveCustomApi() {
-        preferences.edit()
-                .putInt("custom_api", customApi)
-                .putInt("custom_app_id", customAppId)
-                .putString("custom_app_hash", customAppHash)
-                .apply();
+        return api.hash;
     }
 
     public static String formatLang(String name) {
@@ -100,114 +86,75 @@ public class NekoXConfig {
         final Context context = fragment.getContext();
         if (context == null) return;
 
-        boolean manualOnly = BuildConfig.APP_ID == 0;
-        AtomicInteger useApiType = new AtomicInteger(manualOnly ? API_TYPE_CUSTOM : customApi);
         BottomBuilder builder = new BottomBuilder(context);
+        builder.addTitle(getString(R.string.CustomApi), true, getString(R.string.UseCustomApiNotice));
+
         EditText[] inputs = new EditText[2];
+        builder.addRadioItem(getString(R.string.CustomApiNo), !api.custom, cell -> {
+            builder.doRadioCheck(cell);
+            for (EditText input : inputs) input.setVisibility(View.GONE);
+            return Unit.INSTANCE;
+        });
+        var custom = builder.addRadioItem(getString(R.string.CustomApiInput), api.custom, cell -> {
+            builder.doRadioCheck(cell);
+            for (EditText input : inputs) input.setVisibility(View.VISIBLE);
+            return Unit.INSTANCE;
+        });
 
-        builder.addTitle(getString(R.string.CustomApi), true, manualOnly ? getString(R.string.NagramVApiSetup) : getString(R.string.UseCustomApiNotice));
-
-        if (!manualOnly) {
-            builder.addRadioItem(getString(R.string.CustomApiNo), NekoXConfig.customApi != API_TYPE_CUSTOM, (cell) -> {
-                useApiType.set(API_TYPE_DEFAULT);
-                builder.doRadioCheck(cell);
-                for (EditText input : inputs) {
-                    input.setVisibility(View.GONE);
-                }
-                return Unit.INSTANCE;
-            });
-
-            builder.addRadioItem(getString(R.string.CustomApiInput), NekoXConfig.customApi == API_TYPE_CUSTOM, (cell) -> {
-                useApiType.set(API_TYPE_CUSTOM);
-                builder.doRadioCheck(cell);
-                for (EditText input : inputs) {
-                    input.setVisibility(View.VISIBLE);
-                }
-                return Unit.INSTANCE;
-            });
-        }
-
-        inputs[0] = builder.addEditText("App ID");
+        inputs[0] = builder.addEditText("api_id");
         inputs[0].setInputType(InputType.TYPE_CLASS_NUMBER);
-        if (NekoXConfig.customAppId != 0) {
-            inputs[0].setText(String.valueOf(NekoXConfig.customAppId));
-        }
-
-        inputs[1] = builder.addEditText("App Hash");
+        inputs[1] = builder.addEditText("api_hash");
         inputs[1].setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        if (!TextUtils.isEmpty(NekoXConfig.customAppHash)) {
-            inputs[1].setText(NekoXConfig.customAppHash);
-        }
-
-        if (useApiType.get() != API_TYPE_CUSTOM) {
-            for (EditText input : inputs) {
-                input.setVisibility(View.GONE);
-            }
+        if (api.custom) {
+            inputs[0].setText(String.valueOf(api.id));
+            inputs[1].setText(api.hash);
+        } else {
+            for (EditText input : inputs) input.setVisibility(View.GONE);
         }
 
         builder.addCancelButton();
-        builder.addButton(getString(R.string.Set), true, (it) -> {
-            int targetType = useApiType.get();
-            if (targetType == API_TYPE_CUSTOM) {
-                String appIdStr = inputs[0].getText().toString().trim();
-                String appHashStr = inputs[1].getText().toString().trim();
-
-                boolean isAppIdEmpty = appIdStr.isEmpty();
-                boolean isAppHashEmpty = appHashStr.isEmpty();
-
-                if (!manualOnly && isAppIdEmpty && isAppHashEmpty) {
-                    AndroidUtil.setPushService(BuildConfig.HAS_FIREBASE);
-                    PushListenerController.reconcilePushRegistration();
-                    resetCustomApi();
-                    saveCustomApiAndRestart(context);
-                    return Unit.INSTANCE;
-                }
-
-                if (isAppIdEmpty) {
+        builder.addButton(getString(R.string.Set), true, it -> {
+            boolean useCustom = custom.isChecked();
+            SharedPreferences.Editor editor = preferences.edit();
+            if (useCustom) {
+                int id = TelegramApi.parseId(inputs[0].getText().toString().trim());
+                String hash = inputs[1].getText().toString().trim();
+                if (id == 0) {
                     AndroidUtil.showInputError(inputs[0]);
                     return Unit.INSTANCE;
                 }
-                try {
-                    if (Integer.parseInt(appIdStr) <= 0) {
-                        AndroidUtil.showInputError(inputs[0]);
-                        return Unit.INSTANCE;
-                    }
-                } catch (NumberFormatException e) {
-                    AndroidUtil.showInputError(inputs[0]);
-                    FileLog.e(e);
-                    return Unit.INSTANCE;
-                }
-
-                if (!appHashStr.matches("[0-9a-fA-F]{32}")) {
+                if (!TelegramApi.validHash(hash)) {
                     AndroidUtil.showInputError(inputs[1]);
                     return Unit.INSTANCE;
                 }
-
-                NekoXConfig.customApi = API_TYPE_CUSTOM;
-                NekoXConfig.customAppId = Integer.parseInt(appIdStr);
-                NekoXConfig.customAppHash = appHashStr;
-
-                AndroidUtil.setPushService(false);
+                if (api.custom && api.id == id && api.hash.equals(hash)) {
+                    builder.dismiss();
+                    return Unit.INSTANCE;
+                }
+                editor.putInt("custom_api", API_TYPE_CUSTOM)
+                        .putInt("custom_app_id", id)
+                        .putString("custom_app_hash", hash);
             } else {
-                AndroidUtil.setPushService(BuildConfig.HAS_FIREBASE);
-                resetCustomApi();
+                if (!api.custom) {
+                    builder.dismiss();
+                    return Unit.INSTANCE;
+                }
+                editor.remove("custom_api").remove("custom_app_id").remove("custom_app_hash");
             }
 
-            PushListenerController.reconcilePushRegistration();
-            saveCustomApiAndRestart(context);
+            editor.apply();
+            if (BuildConfig.HAS_FIREBASE && useCustom != api.custom) {
+                AndroidUtil.setPushService(!useCustom);
+                PushListenerController.reconcilePushRegistration();
+            }
+            builder.dismiss();
+            showRestartDialog(context);
             return Unit.INSTANCE;
         });
         builder.show();
     }
 
-    private static void resetCustomApi() {
-        NekoXConfig.customApi = API_TYPE_DEFAULT;
-        NekoXConfig.customAppId = 0;
-        NekoXConfig.customAppHash = "";
-    }
-
-    private static void saveCustomApiAndRestart(Context context) {
-        NekoXConfig.saveCustomApi();
+    private static void showRestartDialog(Context context) {
         AlertDialog restart = new AlertDialog(context, 0);
         restart.setTitle(getString(R.string.NagramX));
         restart.setMessage(getString(R.string.RestartAppToTakeEffect));

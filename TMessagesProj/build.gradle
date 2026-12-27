@@ -58,20 +58,23 @@ if (configFile.isFile()) {
     configFile.withInputStream { local.load(it) }
 }
 def setting = { key -> local.getProperty(key) ?: System.getenv(key) }
-def appId = setting('TELEGRAM_APP_ID')
-def appHash = setting('TELEGRAM_APP_HASH')
+def appId = setting('TELEGRAM_APP_ID')?.trim()
+def appHash = setting('TELEGRAM_APP_HASH')?.trim()
 def hasCredentials = appId?.isInteger() && (appId ==~ /[1-9][0-9]{0,9}/) && (appHash ==~ /[a-fA-F0-9]{32}/)
 
-def invalidCredentials = (appId || appHash) && !hasCredentials
-
-tasks.register('checkTelegramCredentials') {
+def checkTelegramCredentials = tasks.register('checkTelegramCredentials') {
     doLast {
-        if (invalidCredentials) {
-            throw new GradleException('Provide a valid TELEGRAM_APP_ID and TELEGRAM_APP_HASH together, or leave both unset for setup on the phone.')
+        if (!hasCredentials) {
+            throw new GradleException('Set TELEGRAM_APP_ID and TELEGRAM_APP_HASH in local.properties or the build environment before packaging Nagram V.')
         }
     }
 }
-tasks.named('preBuild') { dependsOn 'checkTelegramCredentials' }
+// Keep debug compilation and JVM tests available without credentials.
+tasks.configureEach { task ->
+    if (task.name in ['preStagingBuild', 'preReleaseBuild', 'packageDebug', 'packageDebugBundle']) {
+        task.dependsOn(checkTelegramCredentials)
+    }
+}
 
 def nativeTarget = System.getenv('NATIVE_TARGET') ?: ''
 

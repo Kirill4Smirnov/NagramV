@@ -1,4 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="NagramVApiSetup">Enter your api_id and api_hash from my.telegram.org/apps. After restarting Nagram V, return here to sign in. Never share these values.</string>
-</resources>

@@ -177,10 +177,10 @@
     <string name="UseChatAttachEnterMenu">Use Input Menu</string>
     <string name="UseChatAttachEnterMenuNotice">Change the record button to an input menu, and add a link preview switch.</string>
     <string name="DisableLinkPreviewByDefault">Disable Link Preview by Default</string>
-    <string name="CustomApi">Custom API</string>
-    <string name="UseCustomApiNotice">Log in using the custom API, if you are unable to register or log in, this may help.\n\nNote: FCM will not work if you are using a custom API.</string>
-    <string name="CustomApiNo">Don\'t use custom API</string>
-    <string name="CustomApiInput">Manual input</string>
+    <string name="CustomApi">Choose API</string>
+    <string name="UseCustomApiNotice">Keep the built-in API to sign in with your phone number. Changing the API affects all accounts and requires a restart. FCM notifications are unavailable with a custom API.</string>
+    <string name="CustomApiNo">Built-in Nagram V API (default)</string>
+    <string name="CustomApiInput">Use my own API</string>
     <string name="LinkedGroupChat">Linked Group</string>
     <string name="LinkedChannelChat">Linked Channel</string>
     <string name="ChangeTranslateProvider">Change Provider</string>
