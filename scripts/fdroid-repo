@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Build a signed Nagram V repository locally. Only --publish contacts the Git remote."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = ROOT / "fdroid"
+KEYS = Path.home() / ".local/share/nagramv/keys"
+SIGNERS = json.loads((CONFIG / "signers.json").read_text())
+PROJECT = "Kirill4Smirnov/NagramV"
+BRANCH = "fdroid"
+URL = f"https://raw.githubusercontent.com/{PROJECT}/{BRANCH}/repo"
+LINK = URL + "?fingerprint=" + SIGNERS["repo"]
+PACKAGE = "dev.nagramv.app"
+ALIAS = "nagramv"
+
+
+def output(*args, cwd=ROOT, env=None):
+    return subprocess.check_output(args, cwd=cwd, env=env, text=True).strip()
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit(message)
+
+
+def fingerprint(data):
+    return hashlib.sha256(data).hexdigest().upper()
+
+
+def signing_key(name):
+    store = KEYS / (name + ".jks")
+    passwords = KEYS / (name + ".json")
+    for path in (KEYS, store, passwords):
+        require(path.exists() and not path.stat().st_mode & 0o077, f"Missing or non-private: {path}")
+    pw = json.loads(passwords.read_text())
+    cert = subprocess.check_output([
+        "keytool", "-exportcert", "-alias", ALIAS, "-keystore", store, "-storepass:env", "STORE_PASS"
+    ], env=dict(os.environ, STORE_PASS=pw["store"]))
+    require(fingerprint(cert) == SIGNERS[name], f"Wrong {name} certificate")
+    return store, pw
+
+
+def build_release():
+    require(not output("git", "status", "--porcelain"), "Commit source changes before building.")
+    store, pw = signing_key("app")
+    env = dict(os.environ, NATIVE_TARGET="arm64-v8a", KEYSTORE_FILE=str(store),
+               KEYSTORE_PASS=pw["store"], ALIAS_NAME=ALIAS, ALIAS_PASS=pw["key"])
+    subprocess.run(["./gradlew", "--no-daemon", "--no-configuration-cache",
+                    "-Dorg.gradle.jvmargs=-Xmx8G -Dfile.encoding=UTF-8",
+                    ":TMessagesProj:testDebugUnitTest", ":TMessagesProj:assembleRelease"],
+                   cwd=ROOT, env=env, check=True)
+    files = list(ROOT.glob("TMessagesProj/build/outputs/apk/release/*.apk"))
+    require(len(files) == 1, "Expected one release APK.")
+    subprocess.run([ROOT / "scripts/verify-apk", files[0]], cwd=ROOT, check=True)
+    return files[0]
+
+
+def check_apk(apk, source):
+    tools = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0"
+    certs = output(tools / "apksigner", "verify", "--print-certs", apk)
+    signers = re.findall(r"^Signer #\d+ certificate SHA-256 digest: (\w+)$", certs, re.M)
+    require([s.upper() for s in signers] == [SIGNERS["app"]], "Unexpected APK signing key.")
+    props = dict(line.split("=", 1) for line in output("git", "show", source + ":gradle.properties").splitlines()
+                 if "=" in line and not line.startswith("#"))
+    code = int(props["NAGRAMV_VERSION_CODE"])
+    version = props["APP_VERSION_NAME"]
+    badging = output(tools / "aapt2", "dump", "badging", apk)
+    require(badging.startswith(f"package: name='{PACKAGE}' versionCode='{code}' versionName='{version}' "),
+            "Package or version does not match the selected source.")
+    require("application-debuggable" not in badging and "native-code: 'arm64-v8a'" in badging.splitlines(),
+            "Expected a non-debuggable arm64 APK.")
+    return code, version
+
+
+def versions_in(index):
+    require(index["repo"]["address"] == URL, "Wrong repository address.")
+    packages = index["packages"]
+    require(set(packages) == {PACKAGE}, "Unexpected packages in the index.")
+    app = packages[PACKAGE]
+    require(app["metadata"]["preferredSigner"].upper() == SIGNERS["app"], "APK certificate changed.")
+    return app["versions"]
+
+
+def check_update(previous, code):
+    latest = max(v["manifest"]["versionCode"] for v in versions_in(previous).values())
+    require(code > latest, f"Increase NAGRAMV_VERSION_CODE beyond {latest}.")
+
+
+def make_index(work, apk, source, code, version):
+    store, pw = signing_key("repo")
+    repo = work / "repo"
+    (repo / "icons").mkdir(parents=True)
+    (work / "metadata").mkdir()
+    icon = ROOT / "TMessagesProj/src/main/res/mipmap-xxxhdpi/ic_launcher_nagram_blue.png"
+    shutil.copyfile(icon, repo / "icons/icon.png")
+    apk_name = f"{PACKAGE}_{code}.apk"
+    shutil.copyfile(apk, repo / apk_name)
+    config = dict(repo_url=URL, repo_name="Nagram V", repo_icon="icon.png",
+                  repo_description="Unofficial Telegram client for Android (arm64)",
+                  keystore=str(store), keystorepass=pw["store"], keypass=pw["key"], repo_keyalias=ALIAS)
+    config_file = work / "config.yml"
+    config_file.write_text(json.dumps(config))
+    source_url = f"https://github.com/{PROJECT}/tree/{source}"
+    note = ("Эта сборка требует свои api_id и api_hash при первом входе."
+            if code == 2 else "Для входа достаточно номера телефона и подтверждения Telegram.")
+    metadata = (CONFIG / f"{PACKAGE}.yml").read_text()
+    metadata += f"SourceCode: {source_url}\nCurrentVersion: '{version}'\nCurrentVersionCode: {code}\n"
+    metadata += f"Description: |\n  Неофициальный клиент Telegram для Android 8.1+ (arm64). {note}\n"
+    (work / "metadata" / f"{PACKAGE}.yml").write_text(metadata)
+    try:
+        subprocess.run(["fdroid", "update"], cwd=work, check=True)
+    finally:
+        config_file.unlink()
+    # Check the signed entry, the index it authenticates and the advertised download.
+    output("jarsigner", "-verify", "-strict", "-keystore", store, "-storepass:env", "STORE_PASS",
+           repo / "entry.jar", ALIAS, env=dict(os.environ, STORE_PASS=pw["store"]))
+    with ZipFile(repo / "entry.jar") as jar:
+        entry = json.loads(jar.read("entry.json"))
+    data = (repo / "index-v2.json").read_bytes()
+    require(fingerprint(data) == entry["index"]["sha256"].upper(), "Index digest mismatch.")
+    index = json.loads(data)
+    versions = versions_in(index)
+    digest = fingerprint(apk.read_bytes()).lower()
+    require(list(versions) == [digest] and versions[digest]["file"]["name"] == "/" + apk_name
+            and versions[digest]["manifest"]["versionCode"] == code, "Incorrect APK in index.")
+    require(output("zbarimg", "--quiet", "--raw", repo / "index.png") == LINK, "Wrong QR code.")
+    public = work / "public"
+    public.mkdir()
+    # config.yml, signing keys, caches and fdroidserver status reports stay out of Git.
+    shutil.copytree(repo, public / "repo", ignore=shutil.ignore_patterns("status"))
+    (public / "README.md").write_text(f"""# Nagram V · F-Droid
+
+В F-Droid открой **Настройки → Репозитории → +** и вставь всю ссылку вместе с отпечатком.
+
+```text
+{LINK}
+```
+
+![QR-код репозитория](repo/index.png)
+
+**Nagram V {version} ({code})** · Android 8.1+ · arm64. {note}
+
+[Исходный код этой версии]({source_url}) · [APK](repo/{apk_name})
+
+SHA-256 APK `{digest}`
+""")
+    return public
+
+
+def publish(public, code, version, remote):
+    def git(*args):
+        return output("git", *args, cwd=public)
+
+    git("init", "-q", "-b", BRANCH)
+    if git("ls-remote", "--heads", remote, "refs/heads/" + BRANCH):
+        git("fetch", "--no-tags", "--depth=1", remote, "refs/heads/" + BRANCH)
+        check_update(json.loads(git("show", "FETCH_HEAD:repo/index-v2.json")), code)
+        git("update-ref", "refs/heads/" + BRANCH, "FETCH_HEAD")
+    git("add", "--", "README.md", "repo")
+    files = {str(p.relative_to(public)) for p in (public / "repo").rglob("*") if p.is_file()}
+    require(set(git("ls-files").splitlines()) == files | {"README.md"}, "Check the publication file list.")
+    git("commit", "-qm", f"Publish Nagram V {version} ({code})")
+    git("push", remote, f"HEAD:refs/heads/{BRANCH}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--apk", type=Path, help="use an existing permanently signed APK")
+    parser.add_argument("--source", help="source commit of the existing APK (default HEAD)")
+    parser.add_argument("--publish", action="store_true", help="push only the fdroid branch")
+    args = parser.parse_args()
+    os.umask(0o077)
+    require(not args.source or args.apk, "--source requires --apk")
+    source = output("git", "rev-parse", "--verify", "--end-of-options", (args.source or "HEAD") + "^{commit}")
+    apk = args.apk.resolve() if args.apk else build_release()
+    code, version = check_apk(apk, source)
+    target = ROOT / "build/fdroid"
+    target.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target) as tmp:
+        public = make_index(Path(tmp), apk, source, code, version)
+        saved = Path(tempfile.mkdtemp(prefix=f"{code}-", dir=target))
+        shutil.copytree(public, saved, dirs_exist_ok=True)
+        print(saved, LINK, sep="\n", flush=True)
+        if args.publish:
+            publish(public, code, version, f"git@github.com:{PROJECT}.git")
+
+
+if __name__ == "__main__":
+    main()

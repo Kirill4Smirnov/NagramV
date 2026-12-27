@@ -1,0 +1,9 @@
+Name: Nagram V
+Summary: Unofficial Telegram client based on NagramX for Android 8.1+ (arm64)
+Categories:
+  - Internet
+License: GPL-3.0-only
+AntiFeatures:
+  - NonFreeNet
+  - NonFreeComp
+IssueTracker: https://github.com/Kirill4Smirnov/NagramV/issues
