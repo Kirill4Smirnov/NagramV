@@ -39,15 +39,15 @@ jobs:
       - name: Check whether a phone-ready APK can be built
         id: api
         env:
-          HAS_ID: ${{ secrets.TELEGRAM_APP_ID != '' }}
-          HAS_HASH: ${{ secrets.TELEGRAM_APP_HASH != '' }}
+          HAS_ID: ${{ secrets.API_ID != '' }}
+          HAS_HASH: ${{ secrets.API_HASH != '' }}
         run: |
           if [[ "$HAS_ID" != "$HAS_HASH" || ("$HAS_ID" == false && "$GITHUB_EVENT_NAME" == workflow_dispatch) ]]; then
-            echo "::error::Set both TELEGRAM_APP_ID and TELEGRAM_APP_HASH in Actions secrets."
+            echo "::error::Set both API_ID and API_HASH in Actions secrets."
             exit 1
           fi
           if [[ "$HAS_ID" == false ]]; then
-            echo "Android tests only. Set TELEGRAM_APP_ID and TELEGRAM_APP_HASH in Actions secrets to build an APK." >> "$GITHUB_STEP_SUMMARY"
+            echo "Android tests only. Set API_ID and API_HASH in Actions secrets to build an APK." >> "$GITHUB_STEP_SUMMARY"
           fi
           echo "ready=$HAS_ID" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v6
@@ -66,14 +66,14 @@ jobs:
       - name: Build staging APK
         if: steps.api.outputs.ready == 'true' && !inputs.release
         env:
-          TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
-          TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
+          TELEGRAM_APP_ID: ${{ secrets.API_ID }}
+          TELEGRAM_APP_HASH: ${{ secrets.API_HASH }}
         run: ./gradlew --no-daemon --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx8G -Dfile.encoding=UTF-8" :TMessagesProj:assembleStaging
       - name: Build signed APK
         if: steps.api.outputs.ready == 'true' && inputs.release
         env:
-          TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
-          TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
+          TELEGRAM_APP_ID: ${{ secrets.API_ID }}
+          TELEGRAM_APP_HASH: ${{ secrets.API_HASH }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
           ALIAS_NAME: ${{ secrets.ALIAS_NAME }}

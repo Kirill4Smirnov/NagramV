@@ -48,7 +48,9 @@ NATIVE_TARGET=arm64-v8a ./gradlew --no-configuration-cache -Dorg.gradle.jvmargs=
 
 [Workflow](.github/workflows/checks.yml) запускает быстрые тесты при push и pull request. Push в ветку `sync/telegram-*` дополнительно запускает модульные тесты приложения. Без данных приложения автоматическая проверка завершается без APK.
 
-Для сборки на GitHub добавь `TELEGRAM_APP_ID` и `TELEGRAM_APP_HASH` в [Actions secrets](https://github.com/Kirill4Smirnov/NagramV/settings/secrets/actions). Следующий push в доверенную ветку `sync/telegram-*` соберёт APK `staging`. В публичном репозитории этот файл смогут скачать пользователи GitHub. Срок хранения — 7 дней. Перед загрузкой workflow проверяет подпись, пакет, версию, нативные библиотеки, эмодзи, локализацию и строки интерфейса.
+Для сборки на GitHub добавь `API_ID` и `API_HASH` в [Actions secrets](https://github.com/Kirill4Smirnov/NagramV/settings/secrets/actions). Только на шаге сборки APK workflow передаёт их Gradle как `TELEGRAM_APP_ID` и `TELEGRAM_APP_HASH`. Файл `.env` на GitHub не нужен.
+
+Следующий push в доверенную ветку `sync/telegram-*` соберёт APK `staging` с тестовой подписью. В публичном репозитории этот файл смогут скачать пользователи GitHub. Срок хранения — 7 дней. Перед загрузкой workflow проверяет подпись, пакет, версию, нативные библиотеки, эмодзи, локализацию и строки интерфейса. Для обновлений через F-Droid и GitHub Releases по-прежнему используется [APK с постоянной подписью](docs/fdroid.md).
 
 Для постоянной подписи добавь также `KEYSTORE_BASE64` (содержимое своего keystore в Base64), `KEYSTORE_PASS`, `ALIAS_NAME`, `ALIAS_PASS`. Ручной **Run workflow** доступен после попадания workflow в основную ветку. Запускай с флагом **release** только на доверенной ревизии. Публичный релиз автоматически не создаётся.
 
