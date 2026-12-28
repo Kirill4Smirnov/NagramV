@@ -1,11 +1,34 @@
-# Добавление функции
+# Как добавить функцию
 
-В проекте есть рабочий пример — строка версии в настройках. [AndroidUtil.getVersionText](../TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/AndroidUtil.java) читает данные Android и BuildConfig. [BuildLabel](../features/src/main/java/dev/nagramv/features/about/BuildLabel.java) формирует строку. [Тесты](../features/src/test/java/dev/nagramv/features/about/BuildLabelTest.java) проверяют поведение релизной и диагностической сборок.
+Начните с [ветки, на которой собрана нужная версия](build.md#исходный-код). Например, для компактного отображения дат создайте отдельную ветку.
 
-1. Создай ветку от `main`, например `git switch -c feature/compact-dates`.
-2. Для логики без Android заведи пакет `dev.nagramv.features.<имя>` в `features/src/main/java`. Передавай только нужные значения. Тесты положи в соответствующий пакет `features/src/test/java`. Запускай через `./gradlew -p features test`.
-3. Для кода, который работает с Android, `TLRPC`, аккаунтом или UI, используй `TMessagesProj/src/main/java/dev/nagramv/<имя>/`. Обращение к этой логике из существующего экрана оставь коротким. Если фича целиком состоит из UI, её можно реализовать в этом пакете без отдельного JVM-класса.
-4. Для новой настройки посмотри [NaConfig](../TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/NaConfig.kt) и [NekoGeneralSettingsActivity](../TMessagesProj/src/main/java/tw/nekomimi/nekogram/settings/NekoGeneralSettingsActivity.java). Заранее выбери, будет ли она общей для приложения или привязанной к аккаунту. Для строк используй отдельный `values/strings_nagramv.xml` и одноимённые файлы в каталогах переводов.
-5. Проверь включённое и выключенное состояние, перезапуск и переключение аккаунтов. Собери приложение и проверь, что при выключенной функции сохранилось поведение исходного экрана.
+```sh
+git switch -c feature/compact-dates
+```
 
-Направление зависимости одно — `:TMessagesProj` использует `:features`. Для простого форматирования или фильтрации достаточно обычного метода. При переносе Telegram потребуется перепроверить место вызова и допущения, которые оно делает о данных клиента.
+## Где разместить код
+
+В Nagram V форматирование номера сборки разделено между двумя модулями. [AndroidUtil.getVersionText](../TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/AndroidUtil.java) получает версию, архитектуру и флаг логирования. [BuildLabel.format](../features/src/main/java/dev/nagramv/features/about/BuildLabel.java) собирает из них строку. [Тест](../features/src/test/java/dev/nagramv/features/about/BuildLabelTest.java) проверяет, когда в ней должен появляться хеш коммита.
+
+Для компактных дат подойдёт такое же разделение.
+
+- В `:features` добавьте форматирование в пакет `dev.nagramv.features.dates`. Передавайте в метод дату сообщения, текущее время и часовой пояс. Тогда переход через полночь можно проверить обычным тестом на JVM.
+- В `:TMessagesProj` получите данные сообщения и настройку пользователя. Вызовите форматирование там, где экран заполняет поле даты. Если нужен отдельный Android-класс, его можно разместить в `TMessagesProj/src/main/java/dev/nagramv/dates/`.
+
+Модуль `:features` не зависит от Android и классов Telegram. Если меняется только разметка экрана, достаточно правки в `:TMessagesProj`.
+
+## Если нужен переключатель
+
+Сначала решите, будет ли настройка общей для приложения или отдельной для каждого аккаунта. Примеры хранения настроек есть в [NaConfig](../TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/NaConfig.kt), а добавления строки на экран — в [NekoGeneralSettingsActivity](../TMessagesProj/src/main/java/tw/nekomimi/nekogram/settings/NekoGeneralSettingsActivity.java).
+
+Для новых строк можно создать `TMessagesProj/src/main/res/values/strings_nagramv.xml`. Переводы положите в одноимённые файлы в каталогах локалей, например `values-ru-rRU`.
+
+## Проверка
+
+Тесты форматирования разместите в `features/src/test/java/dev/nagramv/features/dates/` и запустите из корня проекта.
+
+```sh
+./gradlew -p features test
+```
+
+В [тестовом APK](build.md#тестовый-apk) проверьте даты по обе стороны полуночи. Выключите настройку и сравните результат с исходным экраном. После перезапуска приложения и смены аккаунта убедитесь, что выбор сохранился там, где вы ожидали.
