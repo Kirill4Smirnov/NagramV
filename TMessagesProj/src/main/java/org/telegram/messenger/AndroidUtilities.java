@@ -8,6 +8,7 @@
 
 package org.telegram.messenger;
 
+import dev.nagramv.Links;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -3735,6 +3736,7 @@ public class AndroidUtilities {
 
     public static boolean addToClipboard(CharSequence str) {
         try {
+            str = Links.cleanText(str);
             android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
 
             if (str instanceof Spanned) {

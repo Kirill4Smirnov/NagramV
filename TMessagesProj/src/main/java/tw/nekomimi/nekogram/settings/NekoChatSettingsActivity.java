@@ -100,6 +100,10 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
 
     // Chats
     private final AbstractConfigCell headerChats = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.Chat)));
+    private final AbstractConfigCell cleanTrackingLinksRow = cellGroup.appendCell(new ConfigCellTextCheck(
+            NaConfig.INSTANCE.getCleanTrackingLinks(), getString(R.string.CleanTrackingLinksHint)));
+    private final AbstractConfigCell searchOperatorsRow = cellGroup.appendCell(new ConfigCellTextCheck(
+            NaConfig.INSTANCE.getSearchOperators(), getString(R.string.SearchOperatorsHint)));
     private final AbstractConfigCell emojiSetsRow = cellGroup.appendCell(new ConfigCellCustom("EmojiSets", ConfigCellCustom.CUSTOM_ITEM_EmojiSet, true));
     private final AbstractConfigCell premiumElementsToggleRow = cellGroup.appendCell(new ConfigCellTextCheck2("PremiumElements", getString(R.string.PremiumElements), new ArrayList<>() {{
         add(new ConfigCellCheckBox(NaConfig.INSTANCE.getPremiumItemEmojiStatus()));

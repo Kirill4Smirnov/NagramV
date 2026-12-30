@@ -4,10 +4,8 @@
 
 ## Исходный код
 
-Telegram 13.4.6 пока находится в отдельной ветке.
-
 ```sh
-git clone --branch sync/telegram-4a0740dc2a41 https://github.com/Kirill4Smirnov/NagramV.git
+git clone https://github.com/Kirill4Smirnov/NagramV.git
 cd NagramV
 git submodule update --init --depth=1 --jobs 4
 ```

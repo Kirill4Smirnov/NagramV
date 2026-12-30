@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="CleanTrackingLinks">Remove tracking parameters</string>
+    <string name="CleanTrackingLinksHint">Clean links when copying, opening or sending them. Keep YouTube timestamps and playlists.</string>
+    <string name="SearchOperators">In-chat search operators</string>
+    <string name="SearchOperatorsHint">Try from:me type:file after:2026-01-01 or from:&#64;alex type:photo date:yesterday. Use before: for an end date.</string>
+</resources>

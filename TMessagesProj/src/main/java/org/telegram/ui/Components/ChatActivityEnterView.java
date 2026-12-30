@@ -8,6 +8,7 @@
 
 package org.telegram.ui.Components;
 
+import dev.nagramv.Links;
 import static tw.nekomimi.nekogram.helpers.MessageHelper.canSendAsDice;
 import static tw.nekomimi.nekogram.helpers.MessageHelper.containsMarkdown;
 import static org.telegram.messenger.AndroidUtilities.dp;
@@ -8686,6 +8687,15 @@ public class ChatActivityEnterView extends FrameLayout implements
                 ClipboardManager clipboard = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
                 ClipData clipData = clipboard.getPrimaryClip();
                 if (clipData != null) {
+                    if (clipData.getItemCount() == 1 && clipData.getItemAt(0).getHtmlText() == null) {
+                        CharSequence original = clipData.getItemAt(0).getText();
+                        CharSequence cleaned = Links.cleanText(original);
+                        int start = getSelectionStart(), end = getSelectionEnd();
+                        if (!TextUtils.equals(original, cleaned) && start >= 0 && end >= 0) {
+                            getText().replace(Math.min(start, end), Math.max(start, end), cleaned);
+                            return true;
+                        }
+                    }
                     if (clipData.getItemCount() == 1 && clipData.getDescription().hasMimeType("image/*") && !isEditingBusinessLink()) {
                         editPhoto(clipData.getItemAt(0).getUri(), clipData.getDescription().getMimeType(0));
                     }
@@ -13176,7 +13186,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (editingMessageObject == null || editingMessageObject.type != MessageObject.TYPE_EMOJIS) {
             text = AndroidUtilities.getTrimmedString(text);
         }
-        CharSequence[] message = new CharSequence[]{text};
+        CharSequence[] message = new CharSequence[]{Links.cleanText(text)};
         if (TextUtils.isEmpty(message[0]) && (editingMessageObject.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage || editingMessageObject.messageOwner.media instanceof TLRPC.TL_messageMediaEmpty || editingMessageObject.messageOwner.media == null)) {
             AndroidUtilities.shakeViewSpring(messageEditText, -3);
             BotWebViewVibrationEffect.APP_ERROR.vibrate();
@@ -13184,7 +13194,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, supportsSendingNewEntities());
         if (!TextUtils.equals(message[0], editingMessageObject.messageText) || entities != null && !entities.isEmpty() || !editingMessageObject.messageOwner.entities.isEmpty() || editingMessageObject.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage) {
-            editingMessageObject.editingMessage = withMarkdown ? message[0] : messageEditText.getText().toString();
+            editingMessageObject.editingMessage = withMarkdown ? message[0] : Links.clean(messageEditText.getText().toString());
             editingMessageObject.editingMessageEntities = withMarkdown ? entities : new ArrayList<>();
             editingMessageObject.editingMessageSearchWebPage = messageWebPageSearch;
             if (parentFragment != null && parentFragment.getCurrentChat() != null && (editingMessageObject.type == MessageObject.TYPE_TEXT || editingMessageObject.type == MessageObject.TYPE_EMOJIS) && !ChatObject.canSendEmbed(parentFragment.getCurrentChat())) {
@@ -13261,6 +13271,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public boolean processSendingText(CharSequence text, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, SendMessageInternalParams internalParams) {
+        text = Links.cleanText(text);
         boolean withMarkdown = internalParams.withMarkdown == null ? !NaConfig.INSTANCE.getDisableMarkdown().Bool() : internalParams.withMarkdown;
         boolean withGame = internalParams.withGame;
         Boolean canUsePangu = internalParams.canUsePangu;

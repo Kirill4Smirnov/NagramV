@@ -8,6 +8,7 @@
 
 package org.telegram.messenger;
 
+import dev.nagramv.Links;
 import android.annotation.SuppressLint;
 import android.content.ClipDescription;
 import android.content.Context;
@@ -3336,7 +3337,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         inputMedia = new TLRPC.TL_inputMediaEmpty();
                     } else if (newMsg != null && newMsg.media != null && newMsg.media.webpage != null) {
                         TLRPC.TL_inputMediaWebPage inputWebpage = new TLRPC.TL_inputMediaWebPage();
-                        inputWebpage.url = newMsg.media.webpage.url;
+                        inputWebpage.url = Links.clean(newMsg.media.webpage.url);
                         inputWebpage.force_small_media = newMsg.media.force_small_media;
                         inputWebpage.force_large_media = newMsg.media.force_large_media;
                         inputMedia = inputWebpage;
@@ -5466,7 +5467,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                             reqSend.allow_paid_stars = payStars;
                         }
                         TLRPC.TL_inputMediaWebPage inputWebPage = new TLRPC.TL_inputMediaWebPage();
-                        inputWebPage.url = mediaWebPage.webpage.url;
+                        inputWebPage.url = Links.clean(mediaWebPage.webpage.url);
                         inputWebPage.force_large_media = mediaWebPage.force_large_media;
                         inputWebPage.force_small_media = mediaWebPage.force_small_media;
                         inputWebPage.optional = true;
@@ -5603,7 +5604,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     reqSend.message = message;
                     if (webPage != null && webPage.url != null) {
                         reqSend.media = new TLRPC.TL_decryptedMessageMediaWebPage();
-                        reqSend.media.url = webPage.url;
+                        reqSend.media.url = Links.clean(webPage.url);
                         reqSend.flags |= TLRPC.MESSAGE_FLAG_HAS_MEDIA;
                     } else {
                         reqSend.media = new TLRPC.TL_decryptedMessageMediaEmpty();
@@ -10839,7 +10840,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     @UiThread
     public static void prepareSendingText(AccountInstance accountInstance, CharSequence text, long dialogId, long topicId, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long effectId) {
         accountInstance.getMessagesStorage().getStorageQueue().postRunnable(() -> Utilities.stageQueue.postRunnable(() -> AndroidUtilities.runOnUIThread(() -> {
-            CharSequence textFinal = getTrimmedString(text);
+            CharSequence textFinal = getTrimmedString(Links.cleanText(text));
             final int limit = accountInstance.getMessagesController().getMaxMessageLength();
             if (textFinal != null && textFinal.length() != 0) {
                 int count = (int) Math.ceil(textFinal.length() / (float) limit);

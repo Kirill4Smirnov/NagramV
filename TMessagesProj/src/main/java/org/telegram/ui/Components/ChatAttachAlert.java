@@ -8,6 +8,7 @@
 
 package org.telegram.ui.Components;
 
+import dev.nagramv.Links;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -4529,7 +4530,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         if (getCommentView().length() <= 0) {
             return;
         }
-        currentAttachLayout.applyCaption(getCommentView().getText());
+        currentAttachLayout.applyCaption(Links.cleanText(getCommentView().getText()));
     }
 
     private boolean sendPressed(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long effectId, boolean invertMedia) {

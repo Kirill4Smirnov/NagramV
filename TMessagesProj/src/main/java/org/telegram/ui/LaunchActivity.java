@@ -8,6 +8,7 @@
 
 package org.telegram.ui;
 
+import dev.nagramv.Links;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.formatPluralString;
 import static org.telegram.messenger.LocaleController.formatString;
@@ -1765,9 +1766,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             } else if ((text.startsWith("http://") || text.startsWith("https://")) && !TextUtils.isEmpty(subject)) {
                                 text = subject + "\n" + text;
                             }
-                            sendingText = text;
+                            sendingText = Links.clean(text);
                         } else if (!TextUtils.isEmpty(subject)) {
-                            sendingText = subject;
+                            sendingText = Links.clean(subject);
                         }
 
                         Parcelable parcelable = intent.getParcelableExtra(Intent.EXTRA_STREAM);
@@ -6627,7 +6628,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 mainFragmentsStack.get(mainFragmentsStack.size() - 1).showDialog(alert);
             } else {
                 if (!TextUtils.isEmpty(message)) {
-                    sendingText = message;
+                    sendingText = Links.cleanText(message);
                     message = null;
                 }
                 final boolean hasSharedMediaEntries = dialogsFragment != null && dialogsFragment.hasSharedMediaEntries();

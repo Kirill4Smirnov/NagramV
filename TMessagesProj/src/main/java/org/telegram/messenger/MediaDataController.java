@@ -62,6 +62,8 @@ import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLMethod;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import dev.nagramv.ChatSearch;
+import dev.nagramv.features.search.ChatQuery;
 import org.telegram.tgnet.Vector;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.tgnet.tl.TL_aicompose;
@@ -3723,6 +3725,7 @@ public class MediaDataController extends BaseController {
     private SparseArray<MessageObject>[] searchServerResultMessagesMap = new SparseArray[]{new SparseArray<>(), new SparseArray<>()};
     private ArrayList<MessageObject> deletedFromResultMessages = new ArrayList<>();
     private String lastSearchQuery;
+    private ChatQuery<TLRPC.InputPeer> chatQuery = ChatQuery.plain("");
     private TLRPC.MessagesFilter lastSearchFilter;
     private int lastReturnedNum;
     private boolean loadingMoreSearchMessages;
@@ -3954,6 +3957,9 @@ public class MediaDataController extends BaseController {
                 return;
             }
         } else if (firstQuery) {
+            chatQuery = ChatSearch.parse(query, getMessagesController());
+            query = chatQuery.text();
+            messagesLocalSearchCount = 0;
             messagesSearchEndReached[0] = messagesSearchEndReached[1] = false;
             messagesSearchCount[0] = messagesSearchCount[1] = 0;
             searchResultMessages.clear();
@@ -3998,8 +4004,10 @@ public class MediaDataController extends BaseController {
                     req.flags |= 8;
                 }
                 req.filter = Objects.requireNonNullElseGet(filter, TLRPC.TL_inputMessagesFilterEmpty::new);
+                ChatSearch.apply(req, chatQuery);
+                final int mergeSearchId = ++lastReqId;
                 mergeReqId = getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                    if (lastMergeDialogId == mergeDialogId) {
+                    if (lastMergeDialogId == mergeDialogId && mergeSearchId == lastReqId) {
                         mergeReqId = 0;
                         if (response != null) {
                             TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
@@ -4047,7 +4055,7 @@ public class MediaDataController extends BaseController {
         loadedPredirectedSearchLocal = false;
         int currentReqId = ++lastReqId;
         final boolean isSaved = dialogId == getUserConfig().getClientUserId();
-        if (isSaved && reaction != null && firstQuery) {
+        if (isSaved && reaction != null && firstQuery && !chatQuery.filtered()) {
             lastReturnedNum = 0;
             searchServerResultMessages.clear();
             searchServerResultMessagesMap[0].clear();
@@ -4084,6 +4092,7 @@ public class MediaDataController extends BaseController {
             req.flags |= 8;
         }
         req.filter = Objects.requireNonNullElseGet(filter, TLRPC.TL_inputMessagesFilterEmpty::new);
+        ChatSearch.apply(req, chatQuery);
         lastSearchQuery = query;
         long queryWithDialogFinal = queryWithDialog;
         String finalQuery = query;
@@ -4171,6 +4180,7 @@ public class MediaDataController extends BaseController {
 
     public void portSavedSearchResults(int guid, ReactionsLayoutInBubble.VisibleReaction reaction, String query, ArrayList<MessageObject> local, ArrayList<MessageObject> loaded, int num, int count, boolean reached) {
         lastReaction = reaction;
+        chatQuery = ChatQuery.plain(query);
         lastSearchQuery = query;
         messagesSearchEndReached[0] = reached;
         messagesSearchEndReached[1] = true;

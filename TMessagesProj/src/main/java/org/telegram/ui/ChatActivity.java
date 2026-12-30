@@ -8,6 +8,7 @@
 
 package org.telegram.ui;
 
+import dev.nagramv.Links;
 import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -15902,6 +15903,7 @@ public class ChatActivity extends BaseFragment implements
                 } catch (Exception ignored) {
                 }
             }
+            req.message = Links.clean(req.message);
             if (foundWebPage != null && req.message.equals(foundWebPage.displayedText)) {
                 return;
             }
@@ -39860,14 +39862,14 @@ public class ChatActivity extends BaseFragment implements
                             // ShareMessage
                             Intent shareIntent = new Intent(Intent.ACTION_SEND);
                             shareIntent.setType("text/plain");
-                            shareIntent.putExtra(Intent.EXTRA_TEXT, urlFinal);
+                            shareIntent.putExtra(Intent.EXTRA_TEXT, Links.clean(urlFinal));
                             Intent chooserIntent = Intent.createChooser(shareIntent, getString(R.string.ShareFile));
                             chooserIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                             ApplicationLoader.applicationContext.startActivity(chooserIntent);
                         }
                     } else if (which == 2) {
                         // QRCode
-                        ProxyUtil.showQrDialog(getParentActivity(), str);
+                        ProxyUtil.showQrDialog(getParentActivity(), Links.clean(str));
                     }
                 });
                 builder.setOnPreDismissListener(di -> {
@@ -42489,7 +42491,9 @@ public class ChatActivity extends BaseFragment implements
             createSearchContainer();
             if (searchingForUser) {
                 mentionContainer.getAdapter().searchUsernameOrHashtag("@" + editText.getText().toString(), 0, messages, true, true);
-            } else if (searchingUserMessages == null && searchingChatMessages == null && searchUserButton != null && TextUtils.equals(editText.getText(), LocaleController.getString(R.string.SearchFrom))) {
+            } else if (searchingUserMessages == null && searchingChatMessages == null && searchUserButton != null
+                    && TextUtils.equals(editText.getText(), LocaleController.getString(R.string.SearchFrom))
+                    && !(NaConfig.INSTANCE.getSearchOperators().Bool() && "from:".equalsIgnoreCase(editText.getText().toString()))) {
                 searchUserButton.callOnClick();
             }
             if (searchingHashtag != null) {
@@ -48845,7 +48849,7 @@ public class ChatActivity extends BaseFragment implements
                 // ShareMessage
                 Intent shareIntent = new Intent(Intent.ACTION_SEND);
                 shareIntent.setType("text/plain");
-                shareIntent.putExtra(Intent.EXTRA_TEXT, urlFinal);
+                shareIntent.putExtra(Intent.EXTRA_TEXT, Links.clean(urlFinal));
                 Intent chooserIntent = Intent.createChooser(shareIntent, LocaleController.getString(R.string.ShareFile));
                 chooserIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 ApplicationLoader.applicationContext.startActivity(chooserIntent);
@@ -48856,7 +48860,7 @@ public class ChatActivity extends BaseFragment implements
         });
         options.add(R.drawable.msg_qrcode, getString(R.string.ShareQRCode), () -> {
             // QRCode
-            ProxyUtil.showQrDialog(getParentActivity(), str);
+            ProxyUtil.showQrDialog(getParentActivity(), Links.clean(str));
         });
         options.add(R.drawable.msg_shareout, getString(R.string.ShareMessages), () -> {
             // ShareMessage

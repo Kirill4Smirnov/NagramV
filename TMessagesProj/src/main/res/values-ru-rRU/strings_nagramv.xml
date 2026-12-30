@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="CleanTrackingLinks">Убирать метки отслеживания</string>
+    <string name="CleanTrackingLinksHint">Очищать ссылки при копировании, открытии и отправке. Таймкоды и плейлисты YouTube сохраняются.</string>
+    <string name="SearchOperators">Операторы поиска в чате</string>
+    <string name="SearchOperatorsHint">Например, from:me type:file after:2026-01-01 или from:&#64;alex type:photo date:yesterday. Верхнюю границу задаёт before:.</string>
+</resources>

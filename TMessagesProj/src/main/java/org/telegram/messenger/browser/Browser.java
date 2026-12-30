@@ -8,6 +8,7 @@
 
 package org.telegram.messenger.browser;
 
+import dev.nagramv.Links;
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
@@ -370,6 +371,9 @@ public class Browser {
         FeedReports.pendingLink.opened(uri.toString()); // a chat's open_link, sent at the open
         if (!keepWebAuthTokens) {
             uri = withoutWebAuthTokens(uri);
+            String original = uri.toString();
+            String cleaned = Links.clean(original);
+            if (!cleaned.equals(original)) uri = Uri.parse(cleaned);
         }
         final int currentAccount = UserConfig.selectedAccount;
         boolean[] forceBrowser = new boolean[]{false};
@@ -581,7 +585,7 @@ public class Browser {
         if (url == null) return false;
         FeedReports.pendingLink.opened(url); // a chat's open_link, sent at the open
         try {
-            Uri uri = Uri.parse(url);
+            Uri uri = Uri.parse(Links.clean(url));
             final boolean isIntentScheme = uri.getScheme() != null && uri.getScheme().equalsIgnoreCase("intent");
             if (isIntentScheme && !allowIntent) return false;
             final Intent intent = isIntentScheme ?

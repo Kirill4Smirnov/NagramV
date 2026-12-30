@@ -895,6 +895,8 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val cleanTrackingLinks = addConfig("CleanTrackingLinks", ConfigItem.configTypeBool, true)
+    val searchOperators = addConfig("SearchOperators", ConfigItem.configTypeBool, true)
     val confirmAllLinks =
         addConfig(
             "ConfirmAllLinks",
