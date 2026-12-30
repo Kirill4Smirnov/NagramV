@@ -50,12 +50,7 @@ import xyz.nextalone.nagram.helper.LocalPeerColorHelper;
 import xyz.nextalone.nagram.helper.LocalPremiumStatusHelper;
 
 public final class SettingsBackupHelper {
-    public static String backupSettingsJson(boolean isCloud, int indentSpaces) throws JSONException {
-        return backupSettingsJson(isCloud, indentSpaces, true);
-    }
-
-    public static String backupSettingsJson(boolean isCloud, int indentSpaces, boolean includeApiKeys) throws JSONException {
-
+    private static String backupSettingsJson(boolean includeApiKeys) throws JSONException {
         JSONObject configJson = new JSONObject();
 
         ArrayList<String> userconfig = new ArrayList<>();
@@ -65,7 +60,7 @@ public final class SettingsBackupHelper {
         userconfig.add("passcodeHash");
         userconfig.add("autoLockIn");
         userconfig.add("useFingerprint");
-        spToJSON("userconfing", configJson, userconfig::contains, isCloud);
+        spToJSON("userconfing", configJson, userconfig::contains, false);
 
         ArrayList<String> mainconfig = new ArrayList<>();
         mainconfig.add("saveToGallery");
@@ -110,7 +105,7 @@ public final class SettingsBackupHelper {
         mainconfig.add("disableVoiceAudioEffects");
         mainconfig.add("chatSwipeAction");
 
-        if (!isCloud) mainconfig.add("theme");
+        mainconfig.add("theme");
         mainconfig.add("selectedAutoNightType");
         mainconfig.add("autoNightScheduleByLocation");
         mainconfig.add("autoNightBrighnessThreshold");
@@ -128,10 +123,10 @@ public final class SettingsBackupHelper {
         mainconfig.add("web_restricted_domains2");
 
         spToJSON("mainconfig", configJson, mainconfig::contains);
-        if (!isCloud) spToJSON("themeconfig", configJson, null);
+        spToJSON("themeconfig", configJson, null);
         spToJSON("nkmrcfg", configJson, null, includeApiKeys);
 
-        return configJson.toString(indentSpaces);
+        return configJson.toString(4);
     }
 
     private static void spToJSON(String sp, JSONObject object, Function<String, Boolean> filter) throws JSONException {
@@ -187,7 +182,7 @@ public final class SettingsBackupHelper {
     }
 
     @SuppressLint("ApplySharedPref")
-    public static void importSettings(JsonObject configJson) throws JSONException {
+    private static void importSettings(JsonObject configJson) throws JSONException {
         Map<String, Integer> configTypes = new HashMap<>();
         try {
             configTypes.putAll(NekoConfig.getConfigTypes());
@@ -313,7 +308,7 @@ public final class SettingsBackupHelper {
             boolean includeApiKeys = checkBoxCell.isChecked();
             try {
                 File cacheFile = new File(AndroidUtilities.getCacheDir(), new Date() + ".nekox-settings.json");
-                FileUtil.writeUtf8String(SettingsBackupHelper.backupSettingsJson(false, 4, includeApiKeys), cacheFile);
+                FileUtil.writeUtf8String(backupSettingsJson(includeApiKeys), cacheFile);
                 ShareUtil.shareFile(context, cacheFile);
             } catch (Exception e) {
                 AlertUtil.showSimpleAlert(context, e);
